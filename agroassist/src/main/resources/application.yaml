@@ -23,7 +23,7 @@ spring:
   ai:
     openai:
       api-key: ${GEMINI_API_KEY}
-      base-url: https://generativelanguage.googleapis.com/v1beta/openai/
+      base-url: https://generativelanguage.googleapis.com/v1beta/openai
       chat:
         model: gemini-3.5-flash
         temperature: 0.3
