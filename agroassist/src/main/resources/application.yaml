@@ -2,6 +2,12 @@ spring:
   application:
     name: agroassist
 
+#   File upload limits for crop images
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
   datasource:
     url: jdbc:postgresql://localhost:5433/agroassist_db
     username: postgres
@@ -17,20 +23,8 @@ spring:
         format_sql: true
     open-in-view: false
 
-  mongodb:
-    uri: ${MONGO_URI}
-
-  ai:
-    openai:
-      api-key: ${GEMINI_API_KEY}
-      base-url: https://generativelanguage.googleapis.com/v1beta/openai
-      chat:
-        model: gemini-3.5-flash
-        temperature: 0.3
-      embedding:
-        model: text-embedding-004
-    vectorstore:
-      mongodb:
-        collection-name: knowledge_chunks
-        index-name: vector_index
-        path-name: embedding
+#   Custom Microservice Integration Properties
+  services:
+    yolo:
+      base-url: http://localhost:8000
+      predict-endpoint: /predict
