@@ -2,7 +2,7 @@ spring:
   application:
     name: agroassist
 
-#   File upload limits for crop images
+# File upload limits for crop images
   servlet:
     multipart:
       max-file-size: 10MB
@@ -23,8 +23,8 @@ spring:
         format_sql: true
     open-in-view: false
 
-#   Custom Microservice Integration Properties
-  services:
-    yolo:
-      base-url: http://localhost:8000
-      predict-endpoint: /predict
+# Custom Microservice Integration Properties
+services:
+  yolo:
+    base-url: http://localhost:8000
+    predict-endpoint: /predict
