@@ -9,4 +9,5 @@ import lombok.Setter;
 @NoArgsConstructor
 public class DetectionRecord {
     private String message;
+    private String crop;
 }
