@@ -23,13 +23,13 @@ async def predict_disease(file:UploadFile, crop:str=Form(...)):
         with open(file_path, "wb") as f:
             f.write(contents)
 
-        # model1 = YOLO(MODEL1_PATH)
+        model1 = YOLO(MODEL1_PATH)
 
-        # model1.info()
+        model1.info()
 
-        # results = model1(file_path)
+        results = model1(file_path)
 
-        # print(results)
+        print(results)
 
         return {"message":"successfully detected disease tomato early bite", "crop":crop}
     except Exception as e:
