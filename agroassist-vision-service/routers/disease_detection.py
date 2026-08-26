@@ -1,4 +1,4 @@
-from fastapi import APIRouter, UploadFile, Form
+from fastapi import APIRouter, UploadFile, Form, HTTPException
 from ultralytics import YOLO
 from uuid import uuid4
 import os
@@ -29,8 +29,19 @@ async def predict_disease(file:UploadFile, crop:str=Form(...)):
 
         results = model1(file_path)
 
-        print(results)
+        if len(results)==0 or len(results[0].boxes)==0:
+            return {"message":"unable to detect disease", "crop":crop}
 
-        return {"message":"successfully detected disease tomato early bite", "crop":crop}
+        boxes=results[0].boxes;
+        confidences=boxes.conf.tolist()
+        classes=boxes.cls.tolist()
+
+        top_idx=confidences.index(max(confidences))
+        disease_name=model1.names[int(classes[top_idx])]
+        confidence=confidences[top_idx]
+
+        print(disease_name, confidence)
+
+        return {"message":f"successfully detected disease {disease_name} with confidence {confidence}", "crop":crop}
     except Exception as e:
-        print(e)
+        raise HTTPException(status_code=500, detail=str(e))
