@@ -2,6 +2,8 @@ from fastapi import APIRouter, UploadFile, Form, HTTPException
 from ultralytics import YOLO
 from uuid import uuid4
 import os
+import io
+from PIL import Image
 
 router = APIRouter()
 
@@ -15,19 +17,22 @@ MODEL2_CROPS = ['banana', 'cauliflower', 'chilli', 'groundnut', 'radish']
 @router.post("/predict")
 async def predict_disease(file:UploadFile, crop:str=Form(...)):
     try:
-        ext = file.filename.split(".")[-1]
-        file_name = f"{uuid4()}.{ext}"
-        file_path = os.path.join("uploads", file_name)
+        # ext = file.filename.split(".")[-1]
+        # file_name = f"{uuid4()}.{ext}"
+        # file_path = os.path.join("uploads", file_name)
 
         contents = await file.read()
-        with open(file_path, "wb") as f:
-            f.write(contents)
+
+        image = Image.open(io.BytesIO(contents)).convert("RGB")
+
+        # with open(file_path, "wb") as f:
+        #     f.write(contents)
 
         model1 = YOLO(MODEL1_PATH)
 
         model1.info()
 
-        results = model1(file_path)
+        results = model1(image)
 
         if len(results)==0 or len(results[0].boxes)==0:
             return {"message":"unable to detect disease", "crop":crop}
