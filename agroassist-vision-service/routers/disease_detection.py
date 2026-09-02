@@ -1,7 +1,7 @@
 from fastapi import APIRouter, UploadFile, Form, HTTPException
 from ultralytics import YOLO
-from uuid import uuid4
-import os
+# from uuid import uuid4
+# import os
 import io
 from PIL import Image
 
@@ -30,9 +30,13 @@ async def predict_disease(file:UploadFile, crop:str=Form(...)):
 
         model1 = YOLO(MODEL1_PATH)
 
+        model2 = YOLO(MODEL2_PATH)
+
         model1.info()
 
-        results = model1(image)
+        model2.info()
+
+        results = model1(image) if MODEL1_CROPS.__contains__(crop) else model2(image)
 
         if len(results)==0 or len(results[0].boxes)==0:
             return {"message":"unable to detect disease", "crop":crop}
