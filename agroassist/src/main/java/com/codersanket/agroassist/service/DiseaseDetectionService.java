@@ -2,7 +2,6 @@ package com.codersanket.agroassist.service;
 
 import com.codersanket.agroassist.dto.DetectionRecord;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
@@ -43,13 +42,11 @@ public class DiseaseDetectionService {
                 .baseUrl(yoloBaseUrl)
                 .build();
 
-        DetectionRecord response = restClient.post()
+        return restClient.post()
                 .uri(predictEndpoint)
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .body(multipartData)
                 .retrieve()
                 .body(DetectionRecord.class);
-
-        return response;
     }
 }
