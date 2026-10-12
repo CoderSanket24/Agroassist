@@ -1,0 +1,26 @@
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+# Local development artifacts
+.idea/
+.vscode/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Java / Maven
+**/target/
+
+# JavaScript / React Native
+**/node_modules/
+**/.expo/
+
+# Local uploads and model weights
+**/uploads/
+**/*.pt

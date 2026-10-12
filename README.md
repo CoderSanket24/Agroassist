@@ -1,0 +1,30 @@
+# Agroassist
+
+Agroassist is being rebuilt as a farmer-facing mobile application with a Spring Boot API, a FastAPI disease-detection service, PostgreSQL for application data, and MongoDB Atlas Vector Search for agricultural knowledge retrieval.
+
+The older project in `D:\College\SY SEM-I\EDI` is a feature reference only. Its implementation and service architecture are not copied into this rebuild.
+
+## Target services
+
+| Component | Responsibility |
+| --- | --- |
+| React Native app | Farmer dashboard, advisory queries, voice interaction, weather, disease image upload, and profile |
+| Spring Boot (`agroassist/`) | Public API, authentication, farmer data, advisory orchestration, weather integration, and calls to the vision service |
+| FastAPI (`agroassist-vision-service/`) | YOLO image inference and structured disease results |
+| PostgreSQL | Farmer accounts, profiles, and application activity/history |
+| MongoDB Atlas Vector Search | Agricultural document chunks, embeddings, and source metadata for RAG |
+
+See [the architecture](docs/architecture.md) and [API contracts](docs/api-contracts.md) for the initial design.
+
+## Local setup
+
+1. Copy `.env.example` to `.env` and set a local PostgreSQL password. Add provider credentials only when implementing those integrations.
+2. Start PostgreSQL with `docker compose up -d postgres`.
+3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads database settings from environment variables; set `POSTGRES_PASSWORD` and `DATABASE_URL` in the process environment when running it outside Docker.
+4. Run the FastAPI vision service from `agroassist-vision-service/` with its Python dependencies and model weights available locally. Model weights are intentionally excluded from Git; see that service's setup notes once model distribution is finalized.
+
+The React Native app and the RAG ingestion pipeline will be added in later implementation parts.
+
+## Current implementation status
+
+The repository currently has a basic Spring Boot API, PostgreSQL configuration, and a FastAPI YOLO prototype. Authentication persistence, RAG, weather integration, the mobile app, and end-to-end contracts are still being built.
