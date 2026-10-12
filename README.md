@@ -27,4 +27,6 @@ The React Native app and the RAG ingestion pipeline will be added in later imple
 
 ## Current implementation status
 
-The repository currently has a basic Spring Boot API, PostgreSQL configuration, and a FastAPI YOLO prototype. Authentication persistence, RAG, weather integration, the mobile app, and end-to-end contracts are still being built.
+The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, and a protected farmer profile endpoint. It also has a FastAPI YOLO prototype. RAG, weather integration, the mobile app, and end-to-end feature flows are still being built.
+
+For local runs, copy `.env.example` to `.env` for Docker Compose and set `JWT_SECRET` (at least 32 bytes) and the database variables in the environment used to start Spring Boot. Use a fresh local database for this rebuild; production schema changes will be managed through explicit migrations before deployment.
