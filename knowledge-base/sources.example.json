@@ -1,0 +1,13 @@
+[
+  {
+    "sourceId": "icar-tomato-disease-guide-2026",
+    "title": "Tomato disease management guide",
+    "organization": "ICAR",
+    "url": "https://example.org/replace-with-the-original-document-url",
+    "language": "en",
+    "crops": ["tomato"],
+    "topics": ["disease-management"],
+    "publishedDate": "2026-01-01",
+    "file": "tomato-disease-guide.pdf"
+  }
+]

@@ -23,10 +23,14 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads database settings from environment variables; set `POSTGRES_PASSWORD` and `DATABASE_URL` in the process environment when running it outside Docker.
 4. Run the FastAPI vision service from `agroassist-vision-service/` with its Python dependencies and model weights available locally. Model weights are intentionally excluded from Git; see that service's setup notes once model distribution is finalized.
 
-The React Native app and the RAG ingestion pipeline will be added in later implementation parts.
+The React Native app and farmer-facing RAG retrieval/advisory endpoint will be added in later implementation parts.
+
+## Agricultural knowledge ingestion
+
+The initial ingestion utility is available under [`knowledge-base/`](knowledge-base/README.md). It converts approved PDF, Markdown, or text sources to chunks and embeddings, then upserts them with citation metadata to MongoDB Atlas. The farmer-facing retrieval and advisory endpoints are a later implementation part.
 
 ## Current implementation status
 
-The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, and a protected farmer profile endpoint. It also has a FastAPI YOLO prototype. RAG, weather integration, the mobile app, and end-to-end feature flows are still being built.
+The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, and a protected farmer profile endpoint. It also has a FastAPI YOLO prototype and a repeatable agricultural document ingestion pipeline for MongoDB Atlas Vector Search. The farmer-facing retrieval/advisory API, weather integration, the mobile app, and end-to-end feature flows are still being built.
 
 For local runs, copy `.env.example` to `.env` for Docker Compose and set `JWT_SECRET` (at least 32 bytes) and the database variables in the environment used to start Spring Boot. Use a fresh local database for this rebuild; production schema changes will be managed through explicit migrations before deployment.
