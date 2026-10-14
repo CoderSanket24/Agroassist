@@ -17,6 +17,23 @@ spring:
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
+  data:
+    mongodb:
+      uri: ${MONGODB_ATLAS_URI:mongodb://localhost:27017/agroassist}
+
+  ai:
+    model:
+      embedding: transformers
+    embedding:
+      transformer:
+        onnx:
+          model-uri: ${RAG_ONNX_MODEL_URI:https://huggingface.co/${RAG_EMBEDDING_MODEL:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}/resolve/main/onnx/model.onnx}
+        tokenizer:
+          uri: ${RAG_TOKENIZER_URI:https://huggingface.co/${RAG_EMBEDDING_MODEL:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}/resolve/main/tokenizer.json}
+        cache:
+          enabled: true
+          directory: ${RAG_MODEL_CACHE_DIR:${java.io.tmpdir}/agroassist-embedding-model}
+
   jpa:
     hibernate:
       ddl-auto: ${JPA_DDL_AUTO:update}
@@ -31,6 +48,18 @@ services:
   yolo:
     base-url: ${VISION_SERVICE_URL:http://localhost:8000}
     predict-endpoint: /predict
+  rag:
+    database: ${MONGODB_DATABASE:agroassist}
+    collection: ${MONGODB_COLLECTION:rag_chunks}
+    vector-index: ${MONGODB_VECTOR_INDEX:agroassist_vector_index}
+    top-k: ${RAG_TOP_K:5}
+    minimum-score: ${RAG_MINIMUM_RELEVANCE_SCORE:0.45}
+    embedding-model: ${RAG_EMBEDDING_MODEL:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+    vector-dimensions: ${RAG_VECTOR_DIMENSIONS:384}
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    base-url: ${GEMINI_API_BASE_URL:https://generativelanguage.googleapis.com/v1beta/models}
 
 security:
   jwt:

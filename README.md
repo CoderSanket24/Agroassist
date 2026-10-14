@@ -18,19 +18,21 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set a local PostgreSQL password. Add provider credentials only when implementing those integrations.
+1. Copy `.env.example` to `.env` and set a local PostgreSQL password. To use the advisory API, configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY`; `OPENWEATHER_API_KEY` is for the planned weather integration.
 2. Start PostgreSQL with `docker compose up -d postgres`.
-3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads database settings from environment variables; set `POSTGRES_PASSWORD` and `DATABASE_URL` in the process environment when running it outside Docker.
+3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads database settings from environment variables; set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `JWT_SECRET` in the process environment when running it outside Docker. To use advisories, also configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY`.
 4. Run the FastAPI vision service from `agroassist-vision-service/` with its Python dependencies and model weights available locally. Model weights are intentionally excluded from Git; see that service's setup notes once model distribution is finalized.
 
-The React Native app and farmer-facing RAG retrieval/advisory endpoint will be added in later implementation parts.
+The React Native app is planned for a later implementation part.
 
 ## Agricultural knowledge ingestion
 
-The initial ingestion utility is available under [`knowledge-base/`](knowledge-base/README.md). It converts approved PDF, Markdown, or text sources to chunks and embeddings, then upserts them with citation metadata to MongoDB Atlas. The farmer-facing retrieval and advisory endpoints are a later implementation part.
+The ingestion utility is available under [`knowledge-base/`](knowledge-base/README.md). It converts approved PDF, Markdown, or text sources to chunks and embeddings, then upserts them with citation metadata to MongoDB Atlas. The Spring Boot advisory endpoint now embeds farmer questions with the same multilingual model, retrieves Atlas chunks, and asks Gemini for a structured, source-grounded response.
 
 ## Current implementation status
 
-The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, and a protected farmer profile endpoint. It also has a FastAPI YOLO prototype and a repeatable agricultural document ingestion pipeline for MongoDB Atlas Vector Search. The farmer-facing retrieval/advisory API, weather integration, the mobile app, and end-to-end feature flows are still being built.
+The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, and a protected RAG advisory endpoint. It also has a FastAPI YOLO prototype and a repeatable agricultural document ingestion pipeline for MongoDB Atlas Vector Search. Weather integration, the mobile app, and end-to-end feature flows are still being built.
+
+The advisory route is `POST /api/v1/advisories`. It accepts a text question in English, Hindi, or Marathi, and optional crop, growth-stage, season, and district context. The response contains retrieved-source citations, an Atlas retrieval confidence signal, a `whyThisAdvice` explanation, and `needsMoreContext` when evidence is insufficient. Configure the Atlas Vector Search index and ingest approved documents before using it; set `MONGODB_ATLAS_URI` and `GEMINI_API_KEY` in the local environment.
 
 For local runs, copy `.env.example` to `.env` for Docker Compose and set `JWT_SECRET` (at least 32 bytes) and the database variables in the environment used to start Spring Boot. Use a fresh local database for this rebuild; production schema changes will be managed through explicit migrations before deployment.

@@ -1,6 +1,6 @@
 # Initial API contracts
 
-These contracts establish service boundaries for the rebuild. Registration, login, and the authenticated farmer profile endpoints are implemented against these initial shapes. Feature endpoints remain planned and can gain fields as they are implemented, while keeping backward-compatible response shapes where possible.
+These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, and the advisory endpoint are implemented against these shapes. Remaining feature endpoints are planned and can gain fields as they are implemented, while keeping backward-compatible response shapes where possible.
 
 ## Shared conventions
 
@@ -49,6 +49,10 @@ Read or update the authenticated farmer's name, district, preferred language, an
 
 ### `POST /api/v1/advisories`
 
+Requires a bearer token. The `language` field is optional and defaults to `en`. The server uses the same multilingual embedding model as the ingestion utility, then retrieves up to the configured `RAG_TOP_K` chunks from the configured Atlas Vector Search index. Crop context is also used as a retrieval filter when provided; growth stage, season, and district are passed to answer generation as context.
+
+The route returns an abstention with no citations and `needsMoreContext: true` when no retrieved chunk meets the configured relevance threshold. Generated citations are restricted to retrieved chunk IDs. The confidence score is the mean Atlas similarity of cited passages and is a retrieval signal, not a calibrated probability.
+
 Request:
 
 ```json
@@ -74,7 +78,7 @@ Response (`200 OK`):
   "confidence": {
     "score": 0.82,
     "level": "high",
-    "basis": "Relevant source coverage and retrieval quality"
+    "basis": "Mean Atlas similarity of the cited passages; this is a retrieval signal, not a calibrated probability."
   },
   "whyThisAdvice": "...",
   "citations": [

@@ -30,6 +30,8 @@ The initial embedding baseline is `sentence-transformers/paraphrase-multilingual
 
 The first real ingestion downloads the embedding model to the local Hugging Face cache. Subsequent runs reuse that cache. Each source is identified by its `sourceId`; unchanged sources are safe to ingest repeatedly, and replaced source content is cleaned up after the new chunks are written.
 
+The Spring Boot advisory API uses this same model through its ONNX export. It derives the default ONNX and tokenizer URLs from `RAG_EMBEDDING_MODEL`; set `RAG_ONNX_MODEL_URI` or `RAG_TOKENIZER_URI` only when using nonstandard artifact URLs, and set `RAG_MODEL_CACHE_DIR` to change the local cache location. Keep the model and 384-dimensional vector setting aligned across ingestion, the service, and the Atlas index.
+
 ## Source manifest
 
 Each entry requires `sourceId`, `title`, `organization`, `language`, and `file`. Optional fields are `url`, `crops`, `topics`, and `publishedDate`. Languages are `en`, `hi`, and `mr`. For scanned PDFs, run OCR before ingestion; this first version extracts selectable PDF text and does not perform OCR.
