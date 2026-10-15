@@ -28,15 +28,10 @@ async def predict_disease(file:UploadFile, crop:str=Form(...)):
         # with open(file_path, "wb") as f:
         #     f.write(contents)
 
-        model1 = YOLO(MODEL1_PATH)
-
-        model2 = YOLO(MODEL2_PATH)
-
-        model1.info()
-
-        model2.info()
-
-        results = model1(image) if MODEL1_CROPS.__contains__(crop) else model2(image)
+        model_path = MODEL1_PATH if crop in MODEL1_CROPS else MODEL2_PATH
+        model = YOLO(model_path)
+        model.info()
+        results = model(image)
 
         if len(results)==0 or len(results[0].boxes)==0:
             return {"message":"unable to detect disease", "crop":crop}
@@ -46,7 +41,7 @@ async def predict_disease(file:UploadFile, crop:str=Form(...)):
         classes=boxes.cls.tolist()
 
         top_idx=confidences.index(max(confidences))
-        disease_name=model1.names[int(classes[top_idx])]
+        disease_name=model.names[int(classes[top_idx])]
         confidence=confidences[top_idx]
 
         print(disease_name, confidence)

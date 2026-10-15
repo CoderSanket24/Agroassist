@@ -38,12 +38,11 @@ public class GeminiAnswerClient {
     private final String baseUrl;
 
     public GeminiAnswerClient(
-            RestClient.Builder restClientBuilder,
             ObjectMapper objectMapper,
             @Value("${services.gemini.api-key}") String apiKey,
             @Value("${services.gemini.model}") String model,
             @Value("${services.gemini.base-url}") String baseUrl) {
-        this.restClient = restClientBuilder.build();
+        this.restClient = RestClient.builder().build();
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.model = model;
