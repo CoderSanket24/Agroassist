@@ -1,0 +1,30 @@
+[
+  {
+    "sourceId": "neotia-field-horticultural-crop-disease-management-i",
+    "title": "Diseases of Field and Horticultural Crops and Their Management - I (Practical Manual)",
+    "organization": "The Neotia University",
+    "language": "en",
+    "crops": [
+      "rice",
+      "maize",
+      "gram",
+      "groundnut",
+      "guava",
+      "cruciferous vegetables",
+      "tomato",
+      "bean",
+      "banana"
+    ],
+    "topics": ["plant-pathology", "disease-diagnosis", "disease-management"],
+    "file": "Diseases-of-field-and-horticultural-crop-and-their-management-1.pdf"
+  },
+  {
+    "sourceId": "plant-pathology-and-disease-management-2024",
+    "title": "Plant Pathology and Disease Management",
+    "organization": "Bhumi Publishing",
+    "language": "en",
+    "crops": ["tomato", "mulberry"],
+    "topics": ["plant-pathology", "disease-management", "integrated-pest-management"],
+    "file": "Plant-Pathology-and-Disease-Management.pdf"
+  }
+]

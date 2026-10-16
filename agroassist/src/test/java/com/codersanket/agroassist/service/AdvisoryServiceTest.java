@@ -1,0 +1,93 @@
+package com.codersanket.agroassist.service;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.codersanket.agroassist.dto.AdvisoryCitation;
+import com.codersanket.agroassist.dto.AdvisoryContext;
+import com.codersanket.agroassist.dto.AdvisoryRequest;
+import com.codersanket.agroassist.dto.AdvisoryResponse;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+
+class AdvisoryServiceTest {
+
+    @Test
+    void abstainsWhenAllRetrievedChunksAreBelowThreshold() {
+        AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
+        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        when(vectorSearch.search("leaf spots", "tomato"))
+                .thenReturn(List.of(chunk("chunk-1", 0.44)));
+        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+
+        AdvisoryResponse response = service.answer(new AdvisoryRequest(
+                "leaf spots", "mr", new AdvisoryContext("tomato", "flowering", "kharif", "Nashik")));
+
+        assertEquals("mr", response.language());
+        assertTrue(response.needsMoreContext());
+        assertTrue(response.citations().isEmpty());
+        assertEquals(0.0, response.confidence().score());
+        verify(gemini, never()).generate(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.anyList());
+    }
+
+    @Test
+    void returnsOnlyRetrievedCitationsAndRetrievalConfidence() {
+        AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
+        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        RetrievedChunk retrieved = chunk("chunk-1", 0.82);
+        when(vectorSearch.search("leaf spots", "tomato")).thenReturn(List.of(retrieved));
+        when(gemini.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
+                org.mockito.ArgumentMatchers.eq("en"), org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.eq(List.of(retrieved))))
+                .thenReturn(new GeminiAnswerClient.GeneratedAdvisory(
+                        "Inspect the lower leaves.", "The cited guide describes these symptoms.",
+                        List.of("chunk-1"), false));
+        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+
+        AdvisoryResponse response = service.answer(new AdvisoryRequest(
+                "leaf spots", "en", new AdvisoryContext("tomato", "flowering", null, null)));
+
+        assertEquals("Inspect the lower leaves.", response.answer());
+        assertEquals("The cited guide describes these symptoms.", response.whyThisAdvice());
+        assertEquals(1, response.citations().size());
+        assertEquals("source-1", response.citations().getFirst().sourceId());
+        assertEquals(0.82, response.confidence().score());
+        assertEquals("high", response.confidence().level());
+        assertTrue(!response.needsMoreContext());
+        verify(vectorSearch).search("leaf spots", "tomato");
+    }
+
+    @Test
+    void replacesModelAnswerWhenItCitesUnknownChunks() {
+        AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
+        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        RetrievedChunk retrieved = chunk("chunk-1", 0.82);
+        when(vectorSearch.search("leaf spots", null)).thenReturn(List.of(retrieved));
+        when(gemini.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
+                org.mockito.ArgumentMatchers.eq("en"), org.mockito.ArgumentMatchers.anyMap(),
+                org.mockito.ArgumentMatchers.eq(List.of(retrieved))))
+                .thenReturn(new GeminiAnswerClient.GeneratedAdvisory(
+                        "Use treatment X.", "No valid source.", List.of("invented-id"), false));
+        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+
+        AdvisoryResponse response = service.answer(new AdvisoryRequest("leaf spots", null, null));
+
+        assertTrue(response.needsMoreContext());
+        assertTrue(response.citations().isEmpty());
+        assertTrue(response.answer().contains("could not find enough"));
+        assertTrue(response.whyThisAdvice().contains("could not be tied"));
+    }
+
+    private static RetrievedChunk chunk(String id, double score) {
+        AdvisoryCitation citation = new AdvisoryCitation(
+                "source-1", "Tomato guide", "ICAR", "https://example.org/guide", 4, "Leaf symptoms");
+        return new RetrievedChunk(id, "Leaf symptoms", citation, score);
+    }
+}

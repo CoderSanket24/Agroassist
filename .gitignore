@@ -25,3 +25,6 @@ venv/
 # Local uploads and model weights
 **/uploads/
 **/*.pt
+
+# Local knowledge-base source documents may have separate redistribution terms
+knowledge-base/documents/*.pdf
