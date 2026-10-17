@@ -1,5 +1,5 @@
+import asyncio
 import importlib.util
-import io
 import sys
 import types
 import unittest
@@ -12,6 +12,8 @@ ROUTE_PATH = SERVICE_DIR / "routers" / "disease_detection.py"
 
 
 class FakeImage:
+    format = "JPEG"
+
     def convert(self, _mode):
         return self
 
@@ -19,7 +21,7 @@ class FakeImage:
 class FakeFile:
     filename = "leaf.jpg"
 
-    async def read(self):
+    async def read(self, _size=-1):
         return b"test image"
 
 
@@ -84,32 +86,28 @@ class DiseaseDetectionTests(unittest.TestCase):
             return models[len(paths) - 1]
 
         with patch.dict(sys.modules, self.module_stubs), patch.object(self.route, "YOLO", side_effect=make_model):
-            coroutine = self.route.predict_disease(FakeFile(), crop)
-            try:
-                coroutine.send(None)
-            except StopIteration as completed:
-                response = completed.value
-            else:
-                self.fail("The test upload unexpectedly suspended while reading")
+            response = asyncio.run(self.route.predict_disease(FakeFile(), crop))
         return response, paths
 
     def test_second_model_labels_are_used_for_second_model_crop(self):
         model = FakeModel({0: "banana_black_sigatoka"}, FakeBoxes([0.93], [0]))
         response, paths = self.run_route("banana", [model])
         self.assertEqual([self.route.MODEL2_PATH], paths)
-        self.assertIn("banana_black_sigatoka", response["message"])
+        self.assertEqual("detected", response["status"])
+        self.assertEqual("Black Sigatoka", response["prediction"]["name"])
         self.assertTrue(model.called)
 
     def test_first_model_is_selected_for_supported_crop(self):
         model = FakeModel({0: "tomato_early_blight"}, FakeBoxes([0.88], [0]))
         response, paths = self.run_route("tomato", [model])
         self.assertEqual([self.route.MODEL1_PATH], paths)
-        self.assertIn("tomato_early_blight", response["message"])
+        self.assertEqual("Early Blight", response["prediction"]["name"])
 
     def test_empty_model_result_returns_no_detection_message(self):
         model = FakeModel({0: "unused"}, FakeBoxes([], []))
         response, _paths = self.run_route("tomato", [model])
-        self.assertEqual("unable to detect disease", response["message"])
+        self.assertEqual("not_detected", response["status"])
+        self.assertIsNone(response["prediction"])
 
 
 if __name__ == "__main__":

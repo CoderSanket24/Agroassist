@@ -1,6 +1,6 @@
 # Initial API contracts
 
-These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, and the advisory endpoint are implemented against these shapes. Remaining feature endpoints are planned and can gain fields as they are implemented, while keeping backward-compatible response shapes where possible.
+These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, the advisory endpoint, and disease detection are implemented against these shapes. Weather and dashboard endpoints remain planned and can gain fields as they are implemented, while keeping backward-compatible response shapes where possible.
 
 ## Shared conventions
 
@@ -107,28 +107,45 @@ Returns current conditions, forecast periods, and localized farming tips. Spring
 
 ### `POST /api/v1/disease/detections`
 
-`multipart/form-data` fields: `image` (required), `crop` (optional hint), and `language` (optional; defaults to farmer preference).
+Requires a bearer token. Send `multipart/form-data` with `image` (required, JPEG/PNG/WebP, up to 10 MB), `crop` (required), and optional `growthStage`, `season`, and `district`. The supported crop list is returned in the validation error for an unsupported crop. The service accepts `maize` as `corn`, `bell pepper` as `pepper`, and `chili` as `chilli`.
 
-Spring Boot forwards the validated upload to FastAPI. Example response:
+Spring Boot forwards the validated image to the local FastAPI YOLO service. Disease-management advice is generated in English by the existing RAG advisory flow only when the image prediction is confident enough. The detection is still returned when Atlas/Gemini advice is unavailable or the knowledge base lacks supporting evidence.
+
+Example detected response (`200 OK`):
 
 ```json
 {
   "detectionId": "uuid",
+  "status": "detected",
   "crop": "tomato",
   "disease": {
-    "name": "Early blight",
-    "confidence": 0.91
+    "classLabel": "Tomato___Early_blight",
+    "name": "Early Blight",
+    "confidence": 0.91,
+    "healthy": false
   },
+  "message": "The image is most consistent with Early Blight in tomato.",
+  "adviceStatus": "available",
+  "adviceMessage": "Review the cited passages and confirm the symptoms in the field before taking action.",
   "advice": {
-    "summary": "...",
-    "treatment": "...",
-    "prevention": "...",
-    "citations": []
+    "advisoryId": "uuid",
+    "answer": "...",
+    "language": "en",
+    "confidence": {
+      "score": 0.82,
+      "level": "high",
+      "basis": "Mean Atlas similarity of the cited passages; this is a retrieval signal, not a calibrated probability."
+    },
+    "whyThisAdvice": "...",
+    "citations": [],
+    "needsMoreContext": false
   }
 }
 ```
 
-Detection confidence describes the vision model prediction; it is distinct from advisory evidence confidence.
+`status` is `detected`, `healthy`, or `not_detected`. Because Spring omits null JSON fields, `disease` and `advice` are absent for `not_detected`; for `healthy`, the healthy `disease` prediction is present and `advice` is absent. Both statuses use `adviceStatus: "not_applicable"`. If disease confidence is below `DISEASE_ADVICE_MIN_CONFIDENCE` (default `0.55`), the prediction is returned but advice is withheld (`adviceStatus: "low_confidence"`). If evidence is insufficient, `adviceStatus` is `insufficient_evidence`; if the RAG dependencies fail, it is `unavailable`.
+
+Detection confidence describes the vision model prediction; it is distinct from advisory evidence confidence. The disease endpoint returns a per-request ID but does not persist detection history yet. The FastAPI service also exposes `GET /health` and internal `POST /predict`; mobile clients should call Spring Boot only.
 
 ## Dashboard
 

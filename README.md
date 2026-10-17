@@ -21,7 +21,7 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 1. Copy `.env.example` to `.env` and set a local PostgreSQL password. To use the advisory API, configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY`; `OPENWEATHER_API_KEY` is for the planned weather integration.
 2. Start PostgreSQL with `docker compose up -d postgres`.
 3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads database settings from environment variables; set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `JWT_SECRET` in the process environment when running it outside Docker. To use advisories, also configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY`.
-4. Run the FastAPI vision service from `agroassist-vision-service/` with its Python dependencies and model weights available locally. Model weights are intentionally excluded from Git; see that service's setup notes once model distribution is finalized.
+4. Run the FastAPI vision service using [`agroassist-vision-service/README.md`](agroassist-vision-service/README.md). Its two YOLO model weights must be present locally; they are intentionally excluded from Git.
 
 The React Native app is planned for a later implementation part.
 
@@ -31,7 +31,7 @@ The ingestion utility is available under [`knowledge-base/`](knowledge-base/READ
 
 ## Current implementation status
 
-The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, and a protected RAG advisory endpoint. It also has a FastAPI YOLO prototype and a repeatable agricultural document ingestion pipeline for MongoDB Atlas Vector Search. Weather integration, the mobile app, and end-to-end feature flows are still being built.
+The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, a protected RAG advisory endpoint, and a protected disease-detection endpoint. The disease flow forwards leaf images to FastAPI YOLO, then requests cited English management guidance from RAG when prediction confidence is sufficient. Detection history is not persisted yet. Weather integration, the React Native app, and the dashboard are still being built.
 
 The advisory route is `POST /api/v1/advisories`. It accepts a text question in English, Hindi, or Marathi, and optional crop, growth-stage, season, and district context. The response contains retrieved-source citations, an Atlas retrieval confidence signal, a `whyThisAdvice` explanation, and `needsMoreContext` when evidence is insufficient. Configure the Atlas Vector Search index and ingest approved documents before using it; set `MONGODB_ATLAS_URI` and `GEMINI_API_KEY` in the local environment.
 

@@ -9,7 +9,7 @@ spring:
   servlet:
     multipart:
       max-file-size: 10MB
-      max-request-size: 10MB
+      max-request-size: 11MB
 
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5433/agroassist_db}
@@ -45,6 +45,9 @@ spring:
 
 # Custom Microservice Integration Properties
 services:
+  disease:
+    minimum-advice-confidence: ${DISEASE_ADVICE_MIN_CONFIDENCE:0.55}
+    max-image-bytes: ${DISEASE_MAX_IMAGE_BYTES:10485760}
   yolo:
     base-url: ${VISION_SERVICE_URL:http://localhost:8000}
     predict-endpoint: /predict

@@ -1,13 +1,14 @@
 package com.codersanket.agroassist.dto;
 
-import lombok.Getter;
-import lombok.NoArgsConstructor;
-import lombok.Setter;
+import java.util.UUID;
 
-@Getter
-@Setter
-@NoArgsConstructor
-public class DetectionRecord {
-    private String message;
-    private String crop;
+public record DetectionRecord(
+        UUID detectionId,
+        String status,
+        String crop,
+        DiseasePrediction disease,
+        String message,
+        String adviceStatus,
+        String adviceMessage,
+        AdvisoryResponse advice) {
 }
