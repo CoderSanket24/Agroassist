@@ -51,6 +51,9 @@ services:
   yolo:
     base-url: ${VISION_SERVICE_URL:http://localhost:8000}
     predict-endpoint: /predict
+  weather:
+    base-url: ${OPENWEATHER_BASE_URL:https://api.openweathermap.org/data/2.5}
+    api-key: ${OPENWEATHER_API_KEY:}
   rag:
     database: ${MONGODB_DATABASE:agroassist}
     collection: ${MONGODB_COLLECTION:rag_chunks}

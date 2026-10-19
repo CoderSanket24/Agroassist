@@ -1,6 +1,6 @@
 # Initial API contracts
 
-These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, the advisory endpoint, and disease detection are implemented against these shapes. Weather and dashboard endpoints remain planned and can gain fields as they are implemented, while keeping backward-compatible response shapes where possible.
+These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, the advisory endpoint, disease detection, and weather forecasts are implemented against these shapes. The dashboard endpoint remains planned and can gain fields as it is implemented, while keeping backward-compatible response shapes where possible.
 
 ## Shared conventions
 
@@ -99,9 +99,49 @@ Voice queries use speech-to-text to produce the same `question` input and then f
 
 ## Weather
 
-### `GET /api/v1/weather/forecast?latitude=...&longitude=...&language=mr&crop=tomato&growthStage=flowering`
+### `GET /api/v1/weather/forecast?latitude=...&longitude=...&crop=tomato&growthStage=flowering`
 
-Returns current conditions, forecast periods, and localized farming tips. Spring Boot retrieves weather-provider data; API credentials stay server-side. Weather-derived tips must be labeled separately from document citations unless they are also grounded in retrieved sources.
+Requires a bearer token. Latitude and longitude are required and must be within `[-90, 90]` and `[-180, 180]`; invalid coordinates return `400 Bad Request`. `crop` and `growthStage` are optional context fields. The English response includes current conditions, OpenWeatherMap's five-day forecast at three-hour intervals, and rule-based farming tips based on the next 24 hours. Weather tips are provider-derived and are kept separate from RAG citations. The server reads `OPENWEATHER_API_KEY`; it never returns the key to the client. The route returns `503 Service Unavailable` if the key is missing or the provider cannot be reached.
+
+Example response (`200 OK`):
+
+```json
+{
+  "location": {
+    "name": "Nashik",
+    "country": "IN",
+    "latitude": 20.0,
+    "longitude": 73.78
+  },
+  "current": {
+    "observedAtUtc": "2026-10-19T10:00:00Z",
+    "temperatureC": 27.4,
+    "feelsLikeC": 28.1,
+    "humidityPercent": 62,
+    "condition": "Clouds",
+    "description": "scattered clouds",
+    "weatherCode": 802,
+    "windSpeedMetersPerSecond": 2.1
+  },
+  "forecast": [
+    {
+      "timeUtc": "2026-10-19T12:00:00Z",
+      "temperatureC": 28.0,
+      "humidityPercent": 59,
+      "condition": "Clouds",
+      "description": "broken clouds",
+      "weatherCode": 803,
+      "windSpeedMetersPerSecond": 2.5,
+      "rainfallMm": 0.0
+    }
+  ],
+  "farmingTips": [
+    "No major weather-related action is indicated for tomato at flowering by this forecast. Continue checking local field conditions."
+  ],
+  "fetchedAtUtc": "2026-10-19T10:02:15Z",
+  "source": "OpenWeatherMap"
+}
+```
 
 ## Disease detection
 

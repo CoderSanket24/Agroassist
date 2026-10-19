@@ -59,4 +59,4 @@ Each Atlas knowledge document uses this shape: `text`, `embedding`, and `metadat
 
 ## Initial deployment shape
 
-Local development uses Docker Compose for PostgreSQL. MongoDB Atlas, the LLM, and weather provider are external integrations configured only when their corresponding parts are implemented. Production deployment can containerize Spring Boot and FastAPI independently; the React Native app is built and distributed separately.
+Local development uses Docker Compose for PostgreSQL. MongoDB Atlas, the LLM, and OpenWeatherMap are external integrations configured through environment variables. Production deployment can containerize Spring Boot and FastAPI independently; the React Native app is built and distributed separately.
