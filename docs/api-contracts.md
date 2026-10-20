@@ -1,6 +1,6 @@
 # Initial API contracts
 
-These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, the advisory endpoint, disease detection, and weather forecasts are implemented against these shapes. The dashboard endpoint remains planned and can gain fields as it is implemented, while keeping backward-compatible response shapes where possible.
+These contracts establish service boundaries for the rebuild. Registration, login, the authenticated farmer profile endpoints, the advisory endpoint, disease detection, weather forecasts, and the farmer dashboard are implemented against these shapes.
 
 ## Shared conventions
 
@@ -191,4 +191,31 @@ Detection confidence describes the vision model prediction; it is distinct from 
 
 ### `GET /api/v1/dashboard`
 
-Returns the authenticated farmer's recent activity summaries and selected quick links/tips. The initial implementation should derive counts and history from persisted data, not hard-coded sample values.
+Returns the authenticated farmer's profile summary, persisted counts for advisory, weather, and disease activity, and the ten most recent activity summaries. Events are recorded only after a successful response from the corresponding feature. The activity feed stores no uploaded image, coordinates, original question text, or model-generated answer.
+Activity `type` values are `advisory`, `weather`, and `diseaseDetection`.
+
+Example response (`200 OK`):
+
+```json
+{
+  "farmerId": "uuid",
+  "farmerName": "Farmer name",
+  "district": "Nashik",
+  "preferredLanguage": "en",
+  "activitySummary": {
+    "advisoryCount": 3,
+    "weatherCheckCount": 2,
+    "diseaseDetectionCount": 1,
+    "totalActivityCount": 6
+  },
+  "recentActivities": [
+    {
+      "activityId": "uuid",
+      "type": "weather",
+      "title": "Weather check",
+      "summary": "Forecast for Nashik: Clouds, 27°C · tomato",
+      "createdAt": "2026-10-20T10:02:15Z"
+    }
+  ]
+}
+```

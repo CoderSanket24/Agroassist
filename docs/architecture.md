@@ -26,7 +26,7 @@ The mobile app calls Spring Boot only. Spring Boot owns public API contracts, au
 
 ## Data ownership
 
-- **PostgreSQL:** farmer identity, profile, and query/weather/detection history that is tied to a farmer account.
+- **PostgreSQL:** farmer identity, profile, and per-farmer advisory/weather/disease activity summaries. Activity summaries exclude uploaded images, precise coordinates, original advisory questions, and generated answers.
 - **MongoDB Atlas:** knowledge-base chunks and their vector embeddings, with source, page/section, language, crop, topic, and publication metadata.
 - **Object/model storage:** YOLO weights are runtime assets and must have a documented distribution path; do not commit large model weights or secrets.
 
@@ -40,6 +40,8 @@ The mobile app calls Spring Boot only. Spring Boot owns public API contracts, au
 6. If evidence is weak or conflicting, the service should state that limitation or ask for missing context instead of presenting unsupported treatment instructions as certain.
 
 The first text implementation is `POST /api/v1/advisories`. Spring AI's local Transformers embedding model runs the multilingual MiniLM ONNX model used by the Python ingestion pipeline. Atlas Vector Search applies the configured index and optional crop filter. Gemini returns a structured answer, explanation, cited chunk IDs, and an insufficient-context flag; the API validates cited IDs against the retrieved chunks before returning citations. When retrieval falls below the configured threshold, the service abstains without calling Gemini. The initial relevance threshold is configurable and must be calibrated against the multilingual retrieval evaluation set before production use. The endpoint currently handles text; voice transcription and response text-to-speech remain client-side/future work.
+
+The protected `GET /api/v1/dashboard` endpoint returns the authenticated farmer's profile summary, persisted activity counts, and the ten most recent advisory, weather, and disease summaries. Successful calls to those feature endpoints create an activity row linked to the authenticated farmer; the dashboard never accepts a farmer ID from the client to select account data.
 
 Spring AI's Transformers embedding integration is documented as an ONNX-backed local model ([Spring AI Transformers embeddings](https://docs.spring.io/spring-ai/reference/api/embeddings/onnx.html)). Gemini structured JSON responses use a response MIME type and schema ([Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)). Atlas vector queries use `$vectorSearch`, which must be the first aggregation stage and relies on a ready vector index ([Atlas `$vectorSearch` stage](https://www.mongodb.com/docs/atlas/atlas-vector-search/vector-search-stage/)).
 
