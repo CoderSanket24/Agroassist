@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Agroassist",
+    "slug": "agroassist-mobile",
+    "scheme": "agroassist",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": ["expo-secure-store"],
+    "ios": {
+      "bundleIdentifier": "com.codersanket.agroassist",
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "com.codersanket.agroassist",
+      "usesCleartextTraffic": true
+    }
+  }
+}
