@@ -1,6 +1,6 @@
 # Agroassist mobile app
 
-The farmer client is an Expo React Native app. This first mobile slice includes registration/sign-in, secure token persistence, the farmer dashboard, and profile editing. It uses the Spring Boot API; the remaining advisory, weather, and disease screens will be added in the next implementation parts.
+The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, and an English RAG advisory screen with citations and spoken answers. Weather and disease screens, along with voice capture, remain for later mobile parts.
 
 ## Run locally
 
@@ -17,5 +17,6 @@ The backend and mobile app use plain HTTP for local development. Keep the API bo
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login`
 - `GET /api/v1/dashboard`
 - `GET /api/v1/farmers/me` and `PATCH /api/v1/farmers/me`
+- `POST /api/v1/advisories`
 
-Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable.
+Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable. The advisory screen sends English questions and optional crop, growth-stage, season, and district context, then displays retrieval confidence, the explanation, and citations. Expo Speech reads the answer aloud on the device.

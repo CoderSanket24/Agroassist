@@ -1,0 +1,355 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Linking,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import * as Speech from 'expo-speech';
+import { apiRequest } from '../api/client';
+
+const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
+const CONTEXT_FIELDS = [
+  { key: 'crop', label: 'Crop', placeholder: 'e.g. tomato', maxLength: 80 },
+  { key: 'growthStage', label: 'Growth stage', placeholder: 'e.g. flowering', maxLength: 80 },
+  { key: 'season', label: 'Season', placeholder: 'e.g. kharif', maxLength: 40 },
+  { key: 'district', label: 'District', placeholder: 'e.g. Nashik', maxLength: 100 },
+];
+
+export default function AdvisoryScreen({ token }) {
+  const [question, setQuestion] = useState('');
+  const [context, setContext] = useState({ crop: '', growthStage: '', season: '', district: '' });
+  const [showContext, setShowContext] = useState(false);
+  const [response, setResponse] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [speaking, setSpeaking] = useState(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      Speech.stop().catch(() => {});
+    };
+  }, []);
+
+  async function ask() {
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion) {
+      setError('Type a farming question to get started.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setResponse(null);
+    await Speech.stop().catch(() => {});
+    setSpeaking(false);
+    try {
+      const farmContext = Object.fromEntries(
+        Object.entries(context).filter(([, value]) => value.trim()).map(([key, value]) => [key, value.trim()]),
+      );
+      const result = await apiRequest('/api/v1/advisories', {
+        token,
+        method: 'POST',
+        body: JSON.stringify({
+          question: trimmedQuestion,
+          language: 'en',
+          ...(Object.keys(farmContext).length ? { context: farmContext } : {}),
+        }),
+      });
+      setResponse(result);
+    } catch (requestError) {
+      setError(requestError.message || 'The advisory could not be generated. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleSpeech() {
+    if (!response?.answer) return;
+    if (speaking) {
+      await Speech.stop().catch(() => {});
+      setSpeaking(false);
+      return;
+    }
+
+    await Speech.stop().catch(() => {});
+    setSpeaking(true);
+    const maxLength = Math.max(100, (Speech.maxSpeechInputLength || 3000) - 32);
+    const chunks = splitForSpeech(response.answer, maxLength);
+    const finish = () => { if (mountedRef.current) setSpeaking(false); };
+    const speakChunk = (index) => {
+      if (index >= chunks.length) {
+        finish();
+        return;
+      }
+      Speech.speak(chunks[index], {
+        language: 'en-US',
+        rate: 0.94,
+        onDone: () => speakChunk(index + 1),
+        onStopped: finish,
+        onError: finish,
+      });
+    };
+    speakChunk(0);
+  }
+
+  async function openSource(url) {
+    if (!/^https?:\/\//i.test(url || '')) return;
+    try { await Linking.openURL(url); } catch { setError('This source link could not be opened on the device.'); }
+  }
+
+  function updateContext(key, value) {
+    setContext((current) => ({ ...current, [key]: value }));
+  }
+
+  const confidence = response?.confidence;
+
+  return (
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={styles.eyebrow}>SOURCE-GROUNDED FARMING HELP</Text>
+      <Text style={styles.heading}>Ask an advisor</Text>
+      <Text style={styles.subtitle}>Get an English answer grounded in your agricultural knowledge sources.</Text>
+
+      <View style={styles.formCard}>
+        <View style={styles.inputHeading}>
+          <Text style={styles.label}>What would you like help with?</Text>
+          <Text style={styles.languagePill}>ENGLISH</Text>
+        </View>
+        <TextInput
+          accessibilityLabel="Your farming question"
+          style={styles.questionInput}
+          value={question}
+          onChangeText={setQuestion}
+          placeholder="Describe a crop problem or ask a farming question…"
+          placeholderTextColor="#93A095"
+          multiline
+          maxLength={2000}
+          textAlignVertical="top"
+          autoCapitalize="sentences"
+          autoCorrect
+        />
+        <Text style={styles.characterCount}>{question.length}/2000</Text>
+        <Text style={styles.inputTip}>You can dictate in English with your keyboard’s microphone, if available.</Text>
+
+        <TouchableOpacity
+          style={styles.contextToggle}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showContext }}
+          onPress={() => setShowContext((visible) => !visible)}
+        >
+          <View style={styles.contextMark}><Text style={styles.contextPlus}>{showContext ? '−' : '+'}</Text></View>
+          <View style={styles.contextCopy}>
+            <Text style={styles.contextTitle}>Add farm context</Text>
+            <Text style={styles.contextHint}>Crop, stage, season, and district can improve relevance.</Text>
+          </View>
+          <Text style={styles.chevron}>{showContext ? '⌃' : '⌄'}</Text>
+        </TouchableOpacity>
+
+        {showContext && (
+          <View style={styles.contextFields}>
+            {CONTEXT_FIELDS.map((field) => (
+              <View key={field.key} style={styles.contextField}>
+                <Text style={styles.fieldLabel}>{field.label}</Text>
+                <TextInput
+                  value={context[field.key]}
+                  onChangeText={(value) => updateContext(field.key, value)}
+                  style={styles.contextInput}
+                  placeholder={field.placeholder}
+                  placeholderTextColor="#93A095"
+                  maxLength={field.maxLength}
+                  autoCapitalize="words"
+                />
+              </View>
+            ))}
+          </View>
+        )}
+
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={[styles.askButton, (busy || !question.trim()) && styles.askButtonDisabled]}
+          onPress={ask}
+          disabled={busy || !question.trim()}
+        >
+          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>Find grounded advice  →</Text>}
+        </TouchableOpacity>
+      </View>
+
+      {busy && (
+        <View style={styles.waitCard}>
+          <ActivityIndicator color={COLORS.green} />
+          <Text style={styles.waitTitle}>Checking trusted sources</Text>
+          <Text style={styles.waitText}>Matching your question with the agricultural knowledge base…</Text>
+        </View>
+      )}
+
+      {!!response && !busy && (
+        <View style={styles.results}>
+          <View style={[styles.answerCard, response.needsMoreContext && styles.cautionCard]}>
+            <View style={styles.answerHeader}>
+              <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.needsMoreContext ? 'EVIDENCE LIMITED' : 'ADVISORY'}</Text></View>
+              <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} style={styles.speakButton}>
+                <Text style={styles.speakIcon}>{speaking ? '■' : '◖'}</Text>
+                <Text style={styles.speakText}>{speaking ? 'Stop' : 'Read aloud'}</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.answerText}>{response.answer}</Text>
+            {response.needsMoreContext && (
+              <Text style={styles.limitationText}>The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.</Text>
+            )}
+          </View>
+
+          {!!confidence && (
+            <View style={styles.confidenceCard}>
+              <View style={styles.confidenceTop}>
+                <View>
+                  <Text style={styles.sectionLabel}>RETRIEVAL CONFIDENCE</Text>
+                  <Text style={styles.confidenceLevel}>{confidence.level} match</Text>
+                </View>
+                <Text style={styles.confidenceScore}>{Math.round(confidence.score * 100)}%</Text>
+              </View>
+              <View style={styles.meterTrack}><View style={[styles.meterFill, { width: `${Math.max(0, Math.min(100, confidence.score * 100))}%` }]} /></View>
+              <Text style={styles.confidenceBasis}>{confidence.basis}</Text>
+            </View>
+          )}
+
+          {!!response.whyThisAdvice && (
+            <View style={styles.whyCard}>
+              <View style={styles.whyIcon}><Text style={styles.whyGlyph}>i</Text></View>
+              <View style={styles.whyCopy}>
+                <Text style={styles.whyTitle}>Why this advice?</Text>
+                <Text style={styles.whyText}>{response.whyThisAdvice}</Text>
+              </View>
+            </View>
+          )}
+
+          <View style={styles.sourcesHeading}>
+            <View>
+              <Text style={styles.resultsTitle}>Sources used</Text>
+              <Text style={styles.resultsSubtitle}>Open a citation to view its original document</Text>
+            </View>
+            <Text style={styles.sourceCount}>{response.citations?.length || 0}</Text>
+          </View>
+          {response.citations?.length ? (
+            <View style={styles.sourceList}>
+              {response.citations.map((citation, index) => (
+                <View key={`${citation.sourceId || citation.title}-${index}`} style={styles.sourceCard}>
+                  <View style={styles.sourceNumber}><Text style={styles.sourceNumberText}>{index + 1}</Text></View>
+                  <View style={styles.sourceCopy}>
+                    <Text style={styles.sourceOrganization}>{citation.organization || 'Agricultural source'}{citation.page ? ` · p. ${citation.page}` : ''}</Text>
+                    <Text style={styles.sourceTitle}>{citation.title || 'Untitled document'}</Text>
+                    {!!citation.excerpt && <Text style={styles.excerpt} numberOfLines={4}>“{citation.excerpt}”</Text>}
+                    {!!citation.url && (
+                      <TouchableOpacity onPress={() => openSource(citation.url)} accessibilityRole="link">
+                        <Text style={styles.sourceLink}>View source ↗</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.noSources}><Text style={styles.noSourcesText}>No supporting citations were returned for this answer.</Text></View>
+          )}
+          <Text style={styles.disclaimer}>Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.</Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+function splitForSpeech(text, maxLength) {
+  const chunks = [];
+  let current = '';
+  for (const word of text.split(/\s+/)) {
+    if (current && current.length + word.length + 1 > maxLength) {
+      chunks.push(current);
+      current = '';
+    }
+    current = current ? `${current} ${word}` : word;
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: COLORS.paper },
+  content: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 32 },
+  eyebrow: { color: COLORS.green, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
+  heading: { color: COLORS.ink, fontSize: 29, fontWeight: '800', letterSpacing: -0.5, marginTop: 7 },
+  subtitle: { color: COLORS.muted, fontSize: 13, lineHeight: 19, marginTop: 5, marginBottom: 18 },
+  formCard: { backgroundColor: COLORS.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line },
+  inputHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  label: { color: COLORS.ink, fontSize: 13, fontWeight: '800' },
+  languagePill: { color: COLORS.green, fontSize: 9, fontWeight: '800', letterSpacing: 0.6, backgroundColor: COLORS.paleGreen, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
+  questionInput: { minHeight: 125, borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FBFCF9', padding: 13, color: COLORS.ink, fontSize: 14, lineHeight: 21 },
+  characterCount: { color: '#8A988D', fontSize: 10, textAlign: 'right', marginTop: 6 },
+  inputTip: { color: COLORS.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
+  contextToggle: { flexDirection: 'row', alignItems: 'center', paddingTop: 15, marginTop: 5, borderTopWidth: 1, borderTopColor: '#EDF1EA' },
+  contextMark: { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.paleGreen, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
+  contextPlus: { color: COLORS.green, fontSize: 21, lineHeight: 24, fontWeight: '500' },
+  contextCopy: { flex: 1 },
+  contextTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '800' },
+  contextHint: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
+  chevron: { color: COLORS.muted, fontSize: 21, paddingHorizontal: 3 },
+  contextFields: { marginTop: 13 },
+  contextField: { marginBottom: 10 },
+  fieldLabel: { color: COLORS.ink, fontSize: 11, fontWeight: '700', marginBottom: 6 },
+  contextInput: { minHeight: 42, borderRadius: 11, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FBFCF9', paddingHorizontal: 12, color: COLORS.ink, fontSize: 13 },
+  error: { color: COLORS.error, fontSize: 12, lineHeight: 17, marginTop: 12 },
+  askButton: { minHeight: 50, borderRadius: 13, backgroundColor: COLORS.green, alignItems: 'center', justifyContent: 'center', marginTop: 15 },
+  askButtonDisabled: { opacity: 0.72 },
+  askButtonText: { color: COLORS.white, fontSize: 14, fontWeight: '800' },
+  waitCard: { alignItems: 'center', backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 18, padding: 22, marginTop: 16 },
+  waitTitle: { color: COLORS.ink, fontSize: 14, fontWeight: '800', marginTop: 12 },
+  waitText: { color: COLORS.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 5 },
+  results: { marginTop: 18 },
+  answerCard: { backgroundColor: COLORS.ink, borderRadius: 20, padding: 17 },
+  cautionCard: { backgroundColor: '#49442F' },
+  answerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  answerBadge: { alignSelf: 'flex-start', borderWidth: 1, borderColor: '#77917C', borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 },
+  answerBadgeText: { color: '#D6E8D4', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
+  speakButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 8 },
+  speakIcon: { color: '#D6E8D4', fontSize: 14 },
+  speakText: { color: '#D6E8D4', fontSize: 11, fontWeight: '700' },
+  answerText: { color: COLORS.white, fontSize: 15, lineHeight: 23 },
+  limitationText: { color: '#F2E4B7', fontSize: 11, lineHeight: 17, marginTop: 13, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#706A4F' },
+  confidenceCard: { backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 17, padding: 15, marginTop: 11 },
+  confidenceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionLabel: { color: COLORS.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.9 },
+  confidenceLevel: { color: COLORS.ink, fontSize: 14, fontWeight: '800', textTransform: 'capitalize', marginTop: 4 },
+  confidenceScore: { color: COLORS.green, fontSize: 23, fontWeight: '800' },
+  meterTrack: { height: 6, borderRadius: 4, backgroundColor: '#EAF0E9', marginTop: 11, overflow: 'hidden' },
+  meterFill: { height: 6, borderRadius: 4, backgroundColor: COLORS.green },
+  confidenceBasis: { color: COLORS.muted, fontSize: 10, lineHeight: 15, marginTop: 9 },
+  whyCard: { flexDirection: 'row', gap: 10, borderRadius: 16, backgroundColor: '#EFF5EC', borderWidth: 1, borderColor: '#DCE9D8', padding: 14, marginTop: 11 },
+  whyIcon: { width: 23, height: 23, borderRadius: 8, backgroundColor: COLORS.white, alignItems: 'center', justifyContent: 'center' },
+  whyGlyph: { color: COLORS.green, fontSize: 14, fontWeight: '800' },
+  whyCopy: { flex: 1 },
+  whyTitle: { color: COLORS.ink, fontSize: 12, fontWeight: '800' },
+  whyText: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginTop: 4 },
+  sourcesHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 22, marginBottom: 11 },
+  resultsTitle: { color: COLORS.ink, fontSize: 17, fontWeight: '800' },
+  resultsSubtitle: { color: COLORS.muted, fontSize: 10, marginTop: 3 },
+  sourceCount: { color: COLORS.green, backgroundColor: COLORS.paleGreen, minWidth: 28, height: 28, borderRadius: 10, overflow: 'hidden', textAlign: 'center', textAlignVertical: 'center', fontSize: 12, fontWeight: '800', paddingTop: 6 },
+  sourceList: { gap: 9 },
+  sourceCard: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: COLORS.white, borderRadius: 15, borderWidth: 1, borderColor: COLORS.line, padding: 13 },
+  sourceNumber: { width: 25, height: 25, borderRadius: 9, backgroundColor: COLORS.paleGreen, alignItems: 'center', justifyContent: 'center' },
+  sourceNumberText: { color: COLORS.green, fontSize: 11, fontWeight: '800' },
+  sourceCopy: { flex: 1 },
+  sourceOrganization: { color: COLORS.green, fontSize: 9, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
+  sourceTitle: { color: COLORS.ink, fontSize: 13, lineHeight: 18, fontWeight: '800', marginTop: 4 },
+  excerpt: { color: COLORS.muted, fontSize: 11, lineHeight: 16, marginTop: 7 },
+  sourceLink: { color: COLORS.green, fontSize: 11, fontWeight: '800', marginTop: 8 },
+  noSources: { backgroundColor: COLORS.white, padding: 15, borderRadius: 14, borderWidth: 1, borderColor: COLORS.line },
+  noSourcesText: { color: COLORS.muted, fontSize: 11, lineHeight: 16 },
+  disclaimer: { color: '#87948A', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 15 },
+});

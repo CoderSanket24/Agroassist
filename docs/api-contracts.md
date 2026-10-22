@@ -95,7 +95,7 @@ Response (`200 OK`):
 }
 ```
 
-Voice queries use speech-to-text to produce the same `question` input and then follow this exact advisory flow. Response audio is a client-side text-to-speech capability unless a later requirement calls for generated audio from a service.
+Voice queries use speech-to-text to produce the same `question` input and then follow this exact advisory flow. The mobile app currently supports typed English questions and reads answers aloud with on-device text-to-speech; voice capture and transcription remain a later client feature.
 
 ## Weather
 

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import AuthScreen from './src/screens/AuthScreen';
+import AdvisoryScreen from './src/screens/AdvisoryScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import { clearSession, loadSession, saveSession } from './src/auth/session';
@@ -82,12 +83,15 @@ export default function App() {
       <View style={styles.screen}>
         {tab === 'home' ? (
           <DashboardScreen token={session.accessToken} fallbackName={session.name} onOpenProfile={() => setTab('profile')} />
+        ) : tab === 'advisory' ? (
+          <AdvisoryScreen token={session.accessToken} />
         ) : (
           <ProfileScreen token={session.accessToken} onSignOut={signOut} onProfileUpdated={updateProfile} />
         )}
       </View>
       <View style={styles.tabBar}>
         <TabButton label="Home" icon="⌂" active={tab === 'home'} onPress={() => setTab('home')} />
+        <TabButton label="Ask" icon="✦" active={tab === 'advisory'} onPress={() => setTab('advisory')} />
         <TabButton label="Profile" icon="◉" active={tab === 'profile'} onPress={() => setTab('profile')} />
       </View>
     </SafeAreaView>
