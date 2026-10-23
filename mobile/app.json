@@ -7,7 +7,15 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "plugins": ["expo-secure-store"],
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Agroassist to use your location to get a local weather forecast."
+        }
+      ]
+    ],
     "ios": {
       "bundleIdentifier": "com.codersanket.agroassist",
       "infoPlist": {

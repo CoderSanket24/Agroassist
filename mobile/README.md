@@ -1,6 +1,6 @@
 # Agroassist mobile app
 
-The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, and an English RAG advisory screen with citations and spoken answers. Weather and disease screens, along with voice capture, remain for later mobile parts.
+The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, an English RAG advisory screen with citations and spoken answers, and a local weather screen with forecast-based farming tips. Disease image upload and voice capture remain for later mobile parts.
 
 ## Run locally
 
@@ -18,5 +18,6 @@ The backend and mobile app use plain HTTP for local development. Keep the API bo
 - `GET /api/v1/dashboard`
 - `GET /api/v1/farmers/me` and `PATCH /api/v1/farmers/me`
 - `POST /api/v1/advisories`
+- `GET /api/v1/weather/forecast`
 
-Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable. The advisory screen sends English questions and optional crop, growth-stage, season, and district context, then displays retrieval confidence, the explanation, and citations. Expo Speech reads the answer aloud on the device.
+Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable. The advisory screen sends English questions and optional crop, growth-stage, season, and district context, then displays retrieval confidence, the explanation, and citations. Expo Speech reads the answer aloud on the device. The weather screen requests a local forecast with foreground location permission or manually entered coordinates and sends optional crop and growth-stage context to personalize farming tips.

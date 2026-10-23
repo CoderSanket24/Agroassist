@@ -12,6 +12,7 @@ import AuthScreen from './src/screens/AuthScreen';
 import AdvisoryScreen from './src/screens/AdvisoryScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import WeatherScreen from './src/screens/WeatherScreen';
 import { clearSession, loadSession, saveSession } from './src/auth/session';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF' };
@@ -85,6 +86,8 @@ export default function App() {
           <DashboardScreen token={session.accessToken} fallbackName={session.name} onOpenProfile={() => setTab('profile')} />
         ) : tab === 'advisory' ? (
           <AdvisoryScreen token={session.accessToken} />
+        ) : tab === 'weather' ? (
+          <WeatherScreen token={session.accessToken} />
         ) : (
           <ProfileScreen token={session.accessToken} onSignOut={signOut} onProfileUpdated={updateProfile} />
         )}
@@ -92,6 +95,7 @@ export default function App() {
       <View style={styles.tabBar}>
         <TabButton label="Home" icon="⌂" active={tab === 'home'} onPress={() => setTab('home')} />
         <TabButton label="Ask" icon="✦" active={tab === 'advisory'} onPress={() => setTab('advisory')} />
+        <TabButton label="Weather" icon="☼" active={tab === 'weather'} onPress={() => setTab('weather')} />
         <TabButton label="Profile" icon="◉" active={tab === 'profile'} onPress={() => setTab('profile')} />
       </View>
     </SafeAreaView>
