@@ -14,6 +14,14 @@
         {
           "locationWhenInUsePermission": "Allow Agroassist to use your location to get a local weather forecast."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Agroassist to choose a crop leaf photo for disease screening.",
+          "cameraPermission": "Allow Agroassist to take a crop leaf photo for disease screening.",
+          "microphonePermission": false
+        }
       ]
     ],
     "ios": {

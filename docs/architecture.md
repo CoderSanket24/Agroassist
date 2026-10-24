@@ -24,7 +24,7 @@ Spring Boot API (public application API)
 
 The mobile app calls Spring Boot only. Spring Boot owns public API contracts, auth, provider credentials, and orchestration. FastAPI is an internal service boundary for image inference. The vision service must not own farmer authentication or call the mobile client directly.
 
-The Expo client is in `mobile/`. It stores bearer tokens with SecureStore and calls Spring Boot for registration/login, the authenticated dashboard, profile reads/updates, English text advisories, and weather forecasts. The advisory screen renders server citations and retrieval confidence and uses on-device text-to-speech for answers. The weather screen uses foreground location access or manually entered coordinates and displays forecast-based farming tips. Voice capture and the disease upload interface remain subsequent client implementation parts.
+The Expo client is in `mobile/`. It stores bearer tokens with SecureStore and calls Spring Boot for registration/login, the authenticated dashboard, profile reads/updates, English text advisories, weather forecasts, and disease detection. The advisory screen renders server citations and retrieval confidence and uses on-device text-to-speech for answers. The weather screen uses foreground location access or manually entered coordinates and displays forecast-based farming tips. The disease screen uploads images through Spring Boot, displays the model screening result, and presents available source-backed advice. Voice capture remains a subsequent client implementation part.
 
 ## Data ownership
 
