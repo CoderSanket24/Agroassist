@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import * as Speech from 'expo-speech';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { apiRequest } from '../api/client';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
@@ -28,15 +30,123 @@ export default function AdvisoryScreen({ token }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const [needsOfflineModel, setNeedsOfflineModel] = useState(false);
   const mountedRef = useRef(true);
+  const voiceBaseRef = useRef('');
+
+  useSpeechRecognitionEvent('start', () => {
+    if (!mountedRef.current) return;
+    setListening(true);
+    setVoiceStatus('Listening in English… tap Stop when you are finished.');
+  });
+  useSpeechRecognitionEvent('end', () => {
+    if (mountedRef.current) setListening(false);
+  });
+  useSpeechRecognitionEvent('result', (event) => {
+    if (!mountedRef.current) return;
+    const transcript = event.results?.[0]?.transcript?.trim();
+    if (!transcript) return;
+    const questionText = [voiceBaseRef.current, transcript].filter(Boolean).join(' ').slice(0, 2000);
+    setQuestion(questionText);
+    setVoiceStatus(event.isFinal ? 'Voice input added. Review it before sending.' : 'Listening…');
+  });
+  useSpeechRecognitionEvent('error', (event) => {
+    if (!mountedRef.current || event.error === 'aborted') return;
+    setListening(false);
+    setVoiceStatus('');
+    if (event.error === 'language-not-supported' && Platform.OS === 'android') {
+      setNeedsOfflineModel(true);
+      setError('The offline English speech model is not installed yet. Download it, then try again.');
+      return;
+    }
+    setError(voiceErrorMessage(event.error));
+  });
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      ExpoSpeechRecognitionModule.abort();
       Speech.stop().catch(() => {});
     };
   }, []);
+
+  async function toggleVoiceInput() {
+    if (listening) {
+      ExpoSpeechRecognitionModule.stop();
+      return;
+    }
+
+    setError('');
+    setVoiceStatus('');
+    setNeedsOfflineModel(false);
+    try {
+      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
+        throw new Error('Speech recognition is unavailable on this device. You can still type your question.');
+      }
+      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+        throw new Error('This device does not support on-device speech recognition. You can still type your question.');
+      }
+
+      if (Platform.OS === 'android') {
+        try {
+          const locales = await ExpoSpeechRecognitionModule.getSupportedLocales({
+            androidRecognitionServicePackage: 'com.google.android.as',
+          });
+          const hasEnglishModel = locales.installedLocales?.some((locale) => locale.toLowerCase().startsWith('en'));
+          if (!hasEnglishModel) {
+            setNeedsOfflineModel(true);
+            setVoiceStatus('Install the offline English speech model before using voice input.');
+            return;
+          }
+        } catch {
+          setNeedsOfflineModel(true);
+          setVoiceStatus('The offline English speech model is not available yet. Use the button below to install it.');
+          return;
+        }
+      }
+
+      const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
+      if (!permission.granted) {
+        throw new Error('Microphone permission was not granted. Allow it in device settings or type your question.');
+      }
+
+      voiceBaseRef.current = question.trim();
+      await Speech.stop().catch(() => {});
+      setSpeaking(false);
+      setListening(true);
+      ExpoSpeechRecognitionModule.start({
+        lang: 'en-US',
+        interimResults: true,
+        continuous: false,
+        requiresOnDeviceRecognition: true,
+        addsPunctuation: true,
+        ...(Platform.OS === 'android' ? { androidRecognitionServicePackage: 'com.google.android.as' } : {}),
+      });
+    } catch (voiceError) {
+      setListening(false);
+      setError(voiceError.message || 'Could not start voice input. Please type your question instead.');
+    }
+  }
+
+  async function downloadOfflineEnglishModel() {
+    setError('');
+    try {
+      const download = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: 'en-US' });
+      if (download.status === 'download_success') {
+        setNeedsOfflineModel(false);
+        setVoiceStatus('English offline speech model installed. Tap Speak to try again.');
+      } else if (download.status === 'download_scheduled') {
+        setVoiceStatus('English speech model download is scheduled. Try Speak again after it completes.');
+      } else {
+        setVoiceStatus('Complete the Android model download prompt, then tap Speak again.');
+      }
+    } catch {
+      setError('Could not open the Android speech model download. Check that Android System Intelligence is installed and enabled.');
+    }
+  }
 
   async function ask() {
     const trimmedQuestion = question.trim();
@@ -134,9 +244,28 @@ export default function AdvisoryScreen({ token }) {
           textAlignVertical="top"
           autoCapitalize="sentences"
           autoCorrect
+          editable={!listening && !busy}
         />
-        <Text style={styles.characterCount}>{question.length}/2000</Text>
-        <Text style={styles.inputTip}>You can dictate in English with your keyboard’s microphone, if available.</Text>
+        <View style={styles.inputFooter}>
+          <Text style={styles.characterCount}>{question.length}/2000</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={listening ? 'Stop voice input' : 'Start English voice input'}
+            accessibilityState={{ selected: listening }}
+            style={[styles.voiceButton, listening && styles.voiceButtonActive, busy && styles.askButtonDisabled]}
+            onPress={toggleVoiceInput}
+            disabled={busy}
+          >
+            <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{listening ? '■ Stop' : '🎙 Speak'}</Text>
+          </TouchableOpacity>
+        </View>
+        {!!voiceStatus && <Text style={styles.voiceStatus}>{voiceStatus}</Text>}
+        {needsOfflineModel && Platform.OS === 'android' && (
+          <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineEnglishModel}>
+            <Text style={styles.modelButtonText}>Download English offline model</Text>
+          </TouchableOpacity>
+        )}
+        <Text style={styles.inputTip}>Voice input uses on-device English speech recognition. Spoken audio is not sent to Agroassist.</Text>
 
         <TouchableOpacity
           style={styles.contextToggle}
@@ -175,9 +304,9 @@ export default function AdvisoryScreen({ token }) {
 
         <TouchableOpacity
           accessibilityRole="button"
-          style={[styles.askButton, (busy || !question.trim()) && styles.askButtonDisabled]}
+          style={[styles.askButton, (busy || listening || !question.trim()) && styles.askButtonDisabled]}
           onPress={ask}
-          disabled={busy || !question.trim()}
+          disabled={busy || listening || !question.trim()}
         >
           {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>Find grounded advice  →</Text>}
         </TouchableOpacity>
@@ -280,6 +409,14 @@ function splitForSpeech(text, maxLength) {
   return chunks;
 }
 
+function voiceErrorMessage(code) {
+  if (code === 'not-allowed') return 'Microphone permission was denied. Allow it in device settings or type your question.';
+  if (code === 'no-speech') return 'No speech was detected. Try again in a quiet place or type your question.';
+  if (code === 'language-not-supported') return 'English offline speech recognition is not available on this device. You can type your question.';
+  if (code === 'service-not-allowed') return 'The device speech recognition service is unavailable. You can type your question.';
+  return 'Voice input did not complete. Please try again or type your question.';
+}
+
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.paper },
   content: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 32 },
@@ -292,7 +429,15 @@ const styles = StyleSheet.create({
   languagePill: { color: COLORS.green, fontSize: 9, fontWeight: '800', letterSpacing: 0.6, backgroundColor: COLORS.paleGreen, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
   questionInput: { minHeight: 125, borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FBFCF9', padding: 13, color: COLORS.ink, fontSize: 14, lineHeight: 21 },
   characterCount: { color: '#8A988D', fontSize: 10, textAlign: 'right', marginTop: 6 },
-  inputTip: { color: COLORS.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
+  inputFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 },
+  voiceButton: { minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: '#B8D0B7', paddingHorizontal: 11, backgroundColor: COLORS.paleGreen, alignItems: 'center', justifyContent: 'center' },
+  voiceButtonActive: { borderColor: COLORS.error, backgroundColor: '#FBEAE6' },
+  voiceButtonText: { color: COLORS.green, fontSize: 10, fontWeight: '800' },
+  voiceButtonTextActive: { color: COLORS.error },
+  voiceStatus: { color: COLORS.green, fontSize: 10, lineHeight: 15, marginTop: 5 },
+  modelButton: { alignSelf: 'flex-start', minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: '#D6C390', paddingHorizontal: 10, marginTop: 7, justifyContent: 'center', backgroundColor: '#FFF9E8' },
+  modelButtonText: { color: '#705D2E', fontSize: 9, fontWeight: '800' },
+  inputTip: { color: COLORS.muted, fontSize: 9, lineHeight: 14, marginTop: 7 },
   contextToggle: { flexDirection: 'row', alignItems: 'center', paddingTop: 15, marginTop: 5, borderTopWidth: 1, borderTopColor: '#EDF1EA' },
   contextMark: { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.paleGreen, alignItems: 'center', justifyContent: 'center', marginRight: 10 },
   contextPlus: { color: COLORS.green, fontSize: 21, lineHeight: 24, fontWeight: '500' },

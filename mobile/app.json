@@ -22,6 +22,18 @@
           "cameraPermission": "Allow Agroassist to take a crop leaf photo for disease screening.",
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Agroassist to listen to your English farming question.",
+          "speechRecognitionPermission": "Allow Agroassist to transcribe your English question on this device.",
+          "androidSpeechServicePackages": [
+            "com.google.android.as",
+            "com.google.android.tts",
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
       ]
     ],
     "ios": {

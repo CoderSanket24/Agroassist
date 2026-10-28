@@ -1,14 +1,16 @@
 # Agroassist mobile app
 
-The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, an English RAG advisory screen with citations and spoken answers, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture. Voice capture remains for a later mobile part.
+The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, an English RAG advisory screen with citations and spoken answers, on-device English voice input, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture.
 
 ## Run locally
 
-1. Install Node.js 22.13 or newer and Android Studio with an Android emulator, or use an Android phone with Expo Go.
+1. Install Node.js 22.13 or newer and Android Studio with an Android emulator, or connect an Android phone with USB debugging enabled. Voice input uses native code, so use the development build instead of Expo Go.
 2. From this directory, copy `.env.example` to `.env`.
 3. For an Android emulator, keep `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080`. For a physical phone, set it to the computer's LAN address, for example `http://192.168.1.20:8080`. The phone and computer must be on the same network.
 4. Start PostgreSQL, Spring Boot, and the FastAPI vision service. Ensure both YOLO model weights are present and the backend can reach the vision service. Open the Spring Boot API port to the emulator or local network, and create an account through the app.
-5. Run `npm install`, then `npm start`. Press `a` to open the Android emulator or scan the Expo QR code with Expo Go.
+5. Run `npm install`, then `npm run android` to build and install the native development app. For later sessions run `npm start` and open the installed Agroassist development app. On macOS, `npm run ios` builds for the iOS simulator.
+
+Voice transcription requires on-device English speech recognition. Android may need the English offline speech model downloaded through the in-app action; devices without on-device recognition can still use typed questions. The microphone is used only while recording a question, and audio is not sent to Agroassist.
 
 The backend and mobile app use plain HTTP for local development. Keep the API bound to a trusted local network. For a deployed build, use HTTPS and a release-specific configuration.
 

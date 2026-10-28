@@ -95,7 +95,7 @@ Response (`200 OK`):
 }
 ```
 
-Voice queries use speech-to-text to produce the same `question` input and then follow this exact advisory flow. The mobile app currently supports typed English questions and reads answers aloud with on-device text-to-speech; voice capture and transcription remain a later client feature.
+Voice queries use speech-to-text to produce the same `question` input and then follow this exact advisory flow. The mobile app supports typed English questions and on-device English voice transcription, and reads answers aloud with on-device text-to-speech. The phone's English offline speech model must be available for voice input.
 
 ## Weather
 
