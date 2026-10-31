@@ -17,10 +17,6 @@ spring:
     password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
-  data:
-    mongodb:
-      uri: ${MONGODB_ATLAS_URI:mongodb://localhost:27017/agroassist}
-
   ai:
     model:
       embedding: transformers
@@ -42,6 +38,9 @@ spring:
       hibernate:
         format_sql: true
     open-in-view: false
+  mongodb:
+    uri: ${MONGODB_ATLAS_URI:mongodb://localhost:27017/agroassist}
+    database: ${MONGODB_DATABASE:agroassist}
 
 # Custom Microservice Integration Properties
 services:
