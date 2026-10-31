@@ -1,0 +1,3 @@
+# Expo Continuous Native Generation: EAS rebuilds native projects from app config.
+/android/
+/ios/

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  SafeAreaView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import AuthScreen from './src/screens/AuthScreen';
 import AdvisoryScreen from './src/screens/AdvisoryScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -19,6 +19,14 @@ import { clearSession, loadSession, saveSession } from './src/auth/session';
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF' };
 
 export default function App() {
+  return (
+    <SafeAreaProvider>
+      <AppContent />
+    </SafeAreaProvider>
+  );
+}
+
+function AppContent() {
   const [session, setSession] = useState(null);
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState('home');
