@@ -19,7 +19,7 @@
         {
           "photosPermission": "Allow Agroassist to choose a crop leaf photo for disease screening.",
           "cameraPermission": "Allow Agroassist to take a crop leaf photo for disease screening.",
-          "microphonePermission": false
+          "microphonePermission": "Allow Agroassist to listen to your English farming question."
         }
       ],
       [

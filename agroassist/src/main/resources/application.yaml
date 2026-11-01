@@ -18,8 +18,6 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   ai:
-    model:
-      embedding: transformers
     embedding:
       transformer:
         onnx:
@@ -59,12 +57,13 @@ services:
     vector-index: ${MONGODB_VECTOR_INDEX:agroassist_vector_index}
     top-k: ${RAG_TOP_K:5}
     minimum-score: ${RAG_MINIMUM_RELEVANCE_SCORE:0.45}
-    embedding-model: ${RAG_EMBEDDING_MODEL:sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
     vector-dimensions: ${RAG_VECTOR_DIMENSIONS:384}
   gemini:
     api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-2.5-flash}
+    model: ${GEMINI_MODEL:gemini-3.6-flash}
     base-url: ${GEMINI_API_BASE_URL:https://generativelanguage.googleapis.com/v1beta/models}
+    connect-timeout: ${GEMINI_CONNECT_TIMEOUT:15s}
+    read-timeout: ${GEMINI_READ_TIMEOUT:90s}
 
 security:
   jwt:

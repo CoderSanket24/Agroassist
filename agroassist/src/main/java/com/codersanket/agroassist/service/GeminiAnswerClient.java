@@ -2,13 +2,16 @@ package com.codersanket.agroassist.service;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.ReactorClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -41,8 +44,13 @@ public class GeminiAnswerClient {
             ObjectMapper objectMapper,
             @Value("${services.gemini.api-key}") String apiKey,
             @Value("${services.gemini.model}") String model,
-            @Value("${services.gemini.base-url}") String baseUrl) {
-        this.restClient = RestClient.builder().build();
+            @Value("${services.gemini.base-url}") String baseUrl,
+            @Value("${services.gemini.connect-timeout}") Duration connectTimeout,
+            @Value("${services.gemini.read-timeout}") Duration readTimeout) {
+        ReactorClientHttpRequestFactory requestFactory = new ReactorClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(connectTimeout);
+        requestFactory.setReadTimeout(readTimeout);
+        this.restClient = RestClient.builder().requestFactory(requestFactory).build();
         this.objectMapper = objectMapper;
         this.apiKey = apiKey;
         this.model = model;
@@ -73,7 +81,8 @@ public class GeminiAnswerClient {
                         "responseMimeType", "application/json",
                         "responseSchema", RESPONSE_SCHEMA,
                         "temperature", 0.2,
-                        "maxOutputTokens", 1200));
+                        "maxOutputTokens", 1200,
+                        "thinkingConfig", Map.of("thinkingLevel", "low")));
 
         JsonNode response;
         try {
