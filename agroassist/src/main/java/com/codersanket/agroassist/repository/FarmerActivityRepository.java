@@ -16,6 +16,6 @@ public interface FarmerActivityRepository extends JpaRepository<FarmerActivity, 
     long countForFarmerAndType(@Param("farmerId") UUID farmerId, @Param("type") ActivityType type);
 
     @Query("select activity from FarmerActivity activity "
-            + "where activity.farmer.publicId = :farmerId order by activity.createdAt desc")
+            + "where activity.farmer.publicId = :farmerId order by activity.createdAt desc, activity.id desc")
     List<FarmerActivity> findRecentForFarmer(@Param("farmerId") UUID farmerId, Pageable pageable);
 }

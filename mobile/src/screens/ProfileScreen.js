@@ -86,14 +86,16 @@ export default function ProfileScreen({ token, onSignOut, onProfileUpdated }) {
         <View style={styles.card}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{(profile.name || 'F')[0].toUpperCase()}</Text></View>
           <Text style={styles.fieldLabel}>Name</Text>
-          <TextInput style={styles.input} value={name} onChangeText={setName} autoCapitalize="words" placeholder="Your name" placeholderTextColor="#93A095" />
+          <TextInput accessibilityLabel="Name" style={styles.input} value={name} maxLength={100} editable={!saving}
+            onChangeText={(text) => { setName(text); setSaved(false); }} autoCapitalize="words" placeholder="Your name" placeholderTextColor="#93A095" />
 
           <Text style={styles.fieldLabel}>Phone number</Text>
-          <TextInput style={[styles.input, styles.readOnly]} value={profile.phoneNumber || ''} editable={false} />
+          <TextInput accessibilityLabel="Phone number" style={[styles.input, styles.readOnly]} value={profile.phone || ''} editable={false} />
           <Text style={styles.helper}>Your phone number is used to sign in.</Text>
 
           <Text style={styles.fieldLabel}>District</Text>
-          <TextInput style={styles.input} value={district} onChangeText={setDistrict} autoCapitalize="words" placeholder="Add your district" placeholderTextColor="#93A095" />
+          <TextInput accessibilityLabel="District" style={styles.input} value={district} maxLength={100} editable={!saving}
+            onChangeText={(text) => { setDistrict(text); setSaved(false); }} autoCapitalize="words" placeholder="Add your district" placeholderTextColor="#93A095" />
 
           <Text style={styles.fieldLabel}>Language</Text>
           <View style={[styles.input, styles.languageRow]}><Text style={styles.languageText}>English</Text><Text style={styles.languageBadge}>CURRENT</Text></View>

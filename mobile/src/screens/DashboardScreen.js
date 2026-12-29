@@ -44,10 +44,10 @@ export default function DashboardScreen({ token, fallbackName, onOpenProfile }) 
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadDashboard(true)} tintColor={COLORS.green} />}
     >
       <View style={styles.header}>
-        <View>
+        <View style={styles.farmerDetails}>
           <Text style={styles.eyebrow}>AGROASSIST · YOUR FARM SPACE</Text>
           <Text style={styles.greeting}>Namaste, {firstName}</Text>
-          <Text style={styles.location}>{dashboard?.district || 'Add your district in profile'}</Text>
+          {!!dashboard && <Text style={styles.location}>{dashboard.district || 'Add your district in profile'}</Text>}
         </View>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open profile" style={styles.avatar} onPress={onOpenProfile}>
           <Text style={styles.avatarText}>{firstName?.[0]?.toUpperCase() || 'F'}</Text>
@@ -58,7 +58,7 @@ export default function DashboardScreen({ token, fallbackName, onOpenProfile }) 
         <View style={styles.welcomeCopy}>
           <Text style={styles.cardOverline}>YOUR FARM DASHBOARD</Text>
           <Text style={styles.welcomeTitle}>A little more clarity for every growing day.</Text>
-          <Text style={styles.welcomeText}>Your activity and tools will show up here as you use Agroassist.</Text>
+          <Text style={styles.welcomeText}>Ask a farming question, check the forecast or scan a leaf.</Text>
         </View>
         <View style={styles.sunBadge}><Text style={styles.sunGlyph}>✳</Text></View>
       </View>
@@ -81,7 +81,7 @@ export default function DashboardScreen({ token, fallbackName, onOpenProfile }) 
           <Text style={styles.sectionTitle}>Recent activity</Text>
           <Text style={styles.sectionSubtitle}>Your latest farm checks and questions</Text>
         </View>
-        <Text style={styles.countPill}>{dashboard?.activitySummary?.totalActivityCount ?? 0} total</Text>
+        {counts != null && <Text style={styles.countPill}>{counts.totalActivityCount} total</Text>}
       </View>
 
       {loading && !dashboard ? (
@@ -146,6 +146,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.paper },
   content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 28 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 22 },
+  farmerDetails: { flex: 1, marginRight: 12 },
   eyebrow: { color: COLORS.green, fontSize: 10, fontWeight: '800', letterSpacing: 1.1, marginBottom: 7 },
   greeting: { color: COLORS.ink, fontSize: 25, fontWeight: '800', letterSpacing: -0.5 },
   location: { color: COLORS.muted, fontSize: 13, marginTop: 4 },

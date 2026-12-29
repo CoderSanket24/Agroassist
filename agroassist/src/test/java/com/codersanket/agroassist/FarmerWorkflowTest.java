@@ -1,0 +1,127 @@
+package com.codersanket.agroassist;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.codersanket.agroassist.dto.AuthResponse;
+import com.codersanket.agroassist.dto.DetectionRecord;
+import com.codersanket.agroassist.dto.FarmerRegisterRequest;
+import com.codersanket.agroassist.dto.WeatherForecastResponse;
+import com.codersanket.agroassist.service.AtlasVectorSearchService;
+import com.codersanket.agroassist.service.DiseaseDetectionService;
+import com.codersanket.agroassist.service.WeatherService;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class FarmerWorkflowTest {
+    @Autowired MockMvc http;
+    @Autowired ObjectMapper json;
+    @MockitoBean AtlasVectorSearchService search;
+    @MockitoBean WeatherService weather;
+    @MockitoBean DiseaseDetectionService disease;
+
+    @Test
+    void profileChangesAppearOnHomeAndStayPrivate() throws Exception {
+        String first = register("9100000001");
+        String second = register("9100000002");
+        http.perform(get("/api/v1/dashboard")).andExpect(status().isUnauthorized());
+        http.perform(patch("/api/v1/farmers/me").header("Authorization", first)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"  Anil  ","district":" Raigad "}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phone").value("9100000001"))
+                .andExpect(jsonPath("$.name").value("Anil"));
+        http.perform(patch("/api/v1/farmers/me").header("Authorization", first)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+        http.perform(get("/api/v1/dashboard").header("Authorization", first))
+                .andExpect(jsonPath("$.farmerName").value("Anil"))
+                .andExpect(jsonPath("$.district").value("Raigad"));
+        http.perform(patch("/api/v1/farmers/me").header("Authorization", first)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"district\":\"\"}"))
+                .andExpect(status().isOk());
+        http.perform(get("/api/v1/farmers/me").header("Authorization", first))
+                .andExpect(jsonPath("$.name").value("Anil"))
+                .andExpect(jsonPath("$.district").doesNotExist());
+        http.perform(get("/api/v1/farmers/me").header("Authorization", second))
+                .andExpect(jsonPath("$.name").value("Farmer"))
+                .andExpect(jsonPath("$.phone").value("9100000002"));
+    }
+
+    @Test
+    void homeCountsSuccessfulRequestsAndShowsOnlyTheFarmersTenLatestActivities() throws Exception {
+        String first = register("9100000003");
+        String second = register("9100000004");
+        when(search.search("Brown spot symptoms?", "rice"))
+                .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
+                .thenReturn(List.of());
+        when(weather.getForecast(18.5, 73.8, null, null)).thenReturn(new WeatherForecastResponse(
+                new WeatherForecastResponse.Location("Pune", "IN", 18.5, 73.8),
+                new WeatherForecastResponse.CurrentConditions("2026-01-01T00:00:00Z", 25, 26, 70, "Clouds",
+                        "Cloudy", 803, 2), List.of(), List.of(), "2026-01-01T00:00:00Z", "OpenWeatherMap"));
+        when(disease.detect(eq("tomato"), any(), any(), any(), any())).thenReturn(new DetectionRecord(
+                UUID.randomUUID(), "not_detected", "tomato", null, "Retake the photo", "not_applicable", null, null));
+
+        String query = """
+                {"question":"Brown spot symptoms?","language":"en","context":{"crop":"rice"}}
+                """;
+        http.perform(post("/api/v1/advisories").header("Authorization", first)
+                        .contentType(MediaType.APPLICATION_JSON).content(query))
+                .andExpect(status().isServiceUnavailable());
+        for (int i = 0; i < 9; i++) {
+            http.perform(post("/api/v1/advisories").header("Authorization", first)
+                            .contentType(MediaType.APPLICATION_JSON).content(query))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.needsMoreContext").value(true));
+        }
+        http.perform(get("/api/v1/weather/forecast?latitude=18.5&longitude=73.8").header("Authorization", first))
+                .andExpect(status().isOk());
+        http.perform(multipart("/api/v1/disease/detections").file("image", new byte[]{1})
+                        .param("crop", "tomato").header("Authorization", first))
+                .andExpect(status().isOk());
+
+        http.perform(get("/api/v1/dashboard").header("Authorization", first))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activitySummary.advisoryCount").value(9))
+                .andExpect(jsonPath("$.activitySummary.weatherCheckCount").value(1))
+                .andExpect(jsonPath("$.activitySummary.diseaseDetectionCount").value(1))
+                .andExpect(jsonPath("$.activitySummary.totalActivityCount").value(11))
+                .andExpect(jsonPath("$.recentActivities.length()").value(10))
+                .andExpect(jsonPath("$.recentActivities[0].type").value("diseaseDetection"))
+                .andExpect(jsonPath("$.recentActivities[1].type").value("weather"))
+                .andExpect(jsonPath("$.recentActivities[2].summary").value("Farming question about rice"));
+        http.perform(get("/api/v1/dashboard").header("Authorization", second))
+                .andExpect(jsonPath("$.activitySummary.totalActivityCount").value(0))
+                .andExpect(jsonPath("$.recentActivities").isEmpty());
+    }
+
+    private String register(String phone) throws Exception {
+        var request = new FarmerRegisterRequest("Farmer", phone, UUID.randomUUID().toString(), null, "en");
+        var result = http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(request)))
+                .andExpect(status().isCreated()).andReturn();
+        return "Bearer " + json.readValue(result.getResponse().getContentAsByteArray(), AuthResponse.class).accessToken();
+    }
+}

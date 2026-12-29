@@ -13,6 +13,8 @@ import {
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { apiRequest } from '../api/client';
+import { appendTranscript, createAnswerReader, DEFAULT_ENGLISH, englishLocale } from '../advisory/voice.mjs';
+import { plainText } from '../advisory/plainText.mjs';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
 const CONTEXT_FIELDS = [
@@ -30,11 +32,17 @@ export default function AdvisoryScreen({ token }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const [reader] = useState(() => createAnswerReader(Speech));
+  const [playbackError, setPlaybackError] = useState('');
   const [listening, setListening] = useState(false);
+  const [preparingVoice, setPreparingVoice] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
   const [needsOfflineModel, setNeedsOfflineModel] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const mountedRef = useRef(true);
   const voiceBaseRef = useRef('');
+  const voiceBusy = listening || preparingVoice;
 
   useSpeechRecognitionEvent('start', () => {
     if (!mountedRef.current) return;
@@ -42,21 +50,29 @@ export default function AdvisoryScreen({ token }) {
     setVoiceStatus('Listening in English… tap Stop when you are finished.');
   });
   useSpeechRecognitionEvent('end', () => {
-    if (mountedRef.current) setListening(false);
+    if (!mountedRef.current) return;
+    setListening(false);
+    setVoiceStatus((status) => status.startsWith('Listening') ? '' : status);
   });
   useSpeechRecognitionEvent('result', (event) => {
     if (!mountedRef.current) return;
     const transcript = event.results?.[0]?.transcript?.trim();
     if (!transcript) return;
-    const questionText = [voiceBaseRef.current, transcript].filter(Boolean).join(' ').slice(0, 2000);
-    setQuestion(questionText);
+    setQuestion(appendTranscript(voiceBaseRef.current, transcript));
     setVoiceStatus(event.isFinal ? 'Voice input added. Review it before sending.' : 'Listening…');
   });
   useSpeechRecognitionEvent('error', (event) => {
     if (!mountedRef.current || event.error === 'aborted') return;
     setListening(false);
     setVoiceStatus('');
-    if (event.error === 'language-not-supported' && Platform.OS === 'android') {
+    // Android maps insufficient permission (9) to service-not-allowed.
+    if (event.error === 'not-allowed' || (Platform.OS === 'android' && event.code === 9)) {
+      setShowSettings(true);
+      setError(voiceErrorMessage('not-allowed'));
+      return;
+    }
+    // Only an unavailable model (13) can be downloaded. Unsupported languages (12) cannot.
+    if (event.error === 'language-not-supported' && Platform.OS === 'android' && event.code === 13) {
       setNeedsOfflineModel(true);
       setError('The offline English speech model is not installed yet. Download it, then try again.');
       return;
@@ -69,9 +85,9 @@ export default function AdvisoryScreen({ token }) {
     return () => {
       mountedRef.current = false;
       ExpoSpeechRecognitionModule.abort();
-      Speech.stop().catch(() => {});
+      reader.stop();
     };
-  }, []);
+  }, [reader]);
 
   async function toggleVoiceInput() {
     if (listening) {
@@ -79,62 +95,67 @@ export default function AdvisoryScreen({ token }) {
       return;
     }
 
+    if (preparingVoice || busy) return;
+    setPreparingVoice(true);
     setError('');
+    setShowSettings(false);
     setVoiceStatus('');
     setNeedsOfflineModel(false);
     try {
-      if (!ExpoSpeechRecognitionModule.isRecognitionAvailable()) {
-        throw new Error('Speech recognition is unavailable on this device. You can still type your question.');
-      }
-      if (!ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
+      await reader.stop();
+      if (!mountedRef.current) return;
+      setSpeaking(false);
+      // This version of the native module selects Android's on-device service on API 33+.
+      if ((Platform.OS === 'android' && Platform.Version < 33) ||
+          !ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
         throw new Error('This device does not support on-device speech recognition. You can still type your question.');
       }
 
+      const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
+      if (!mountedRef.current) return;
+      if (!permission.granted) {
+        setShowSettings(true);
+        setError(voiceErrorMessage('not-allowed'));
+        return;
+      }
+
+      let locale = DEFAULT_ENGLISH;
       if (Platform.OS === 'android') {
         try {
-          const locales = await ExpoSpeechRecognitionModule.getSupportedLocales({
-            androidRecognitionServicePackage: 'com.google.android.as',
-          });
-          const hasEnglishModel = locales.installedLocales?.some((locale) => locale.toLowerCase().startsWith('en'));
-          if (!hasEnglishModel) {
-            setNeedsOfflineModel(true);
-            setVoiceStatus('Install the offline English speech model before using voice input.');
-            return;
-          }
+          const { installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales({});
+          locale = englishLocale(installedLocales);
         } catch {
-          setNeedsOfflineModel(true);
-          setVoiceStatus('The offline English speech model is not available yet. Use the button below to install it.');
-          return;
+          // Some services support offline speech but cannot list installed languages.
         }
       }
 
-      const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
-      if (!permission.granted) {
-        throw new Error('Microphone permission was not granted. Allow it in device settings or type your question.');
-      }
-
+      if (!mountedRef.current) return;
       voiceBaseRef.current = question.trim();
-      await Speech.stop().catch(() => {});
-      setSpeaking(false);
       setListening(true);
       ExpoSpeechRecognitionModule.start({
-        lang: 'en-US',
+        lang: locale,
         interimResults: true,
         continuous: false,
         requiresOnDeviceRecognition: true,
         addsPunctuation: true,
-        ...(Platform.OS === 'android' ? { androidRecognitionServicePackage: 'com.google.android.as' } : {}),
       });
     } catch (voiceError) {
+      if (!mountedRef.current) return;
       setListening(false);
       setError(voiceError.message || 'Could not start voice input. Please type your question instead.');
+    } finally {
+      if (mountedRef.current) setPreparingVoice(false);
     }
   }
 
   async function downloadOfflineEnglishModel() {
+    if (downloading) return;
+    setDownloading(true);
     setError('');
+    setVoiceStatus('Follow the Android download prompt. You can type a question while you wait.');
     try {
-      const download = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: 'en-US' });
+      const download = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: DEFAULT_ENGLISH });
+      if (!mountedRef.current) return;
       if (download.status === 'download_success') {
         setNeedsOfflineModel(false);
         setVoiceStatus('English offline speech model installed. Tap Speak to try again.');
@@ -144,7 +165,11 @@ export default function AdvisoryScreen({ token }) {
         setVoiceStatus('Complete the Android model download prompt, then tap Speak again.');
       }
     } catch {
-      setError('Could not open the Android speech model download. Check that Android System Intelligence is installed and enabled.');
+      if (!mountedRef.current) return;
+      setVoiceStatus('');
+      setError('Could not download the English model. Check your connection and the offline speech settings on your device.');
+    } finally {
+      if (mountedRef.current) setDownloading(false);
     }
   }
 
@@ -157,8 +182,11 @@ export default function AdvisoryScreen({ token }) {
 
     setBusy(true);
     setError('');
+    setShowSettings(false);
+    setVoiceStatus('');
+    setPlaybackError('');
     setResponse(null);
-    await Speech.stop().catch(() => {});
+    await reader.stop();
     setSpeaking(false);
     try {
       const farmContext = Object.fromEntries(
@@ -173,41 +201,32 @@ export default function AdvisoryScreen({ token }) {
           ...(Object.keys(farmContext).length ? { context: farmContext } : {}),
         }),
       });
-      setResponse(result);
+      setResponse({ ...result, answer: plainText(result.answer), whyThisAdvice: plainText(result.whyThisAdvice) });
     } catch (requestError) {
-      setError(requestError.message || 'The advisory could not be generated. Try again.');
+      if (requestError.status === 503 || requestError.status === 502) {
+        setError('Farming advice is temporarily unavailable. Your question is still here. Try again later.');
+      } else {
+        setError(requestError.message || 'The advisory could not be generated. Try again.');
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function toggleSpeech() {
-    if (!response?.answer) return;
+    if (!response?.answer || voiceBusy) return;
     if (speaking) {
-      await Speech.stop().catch(() => {});
+      await reader.stop();
       setSpeaking(false);
       return;
     }
 
-    await Speech.stop().catch(() => {});
+    setPlaybackError('');
     setSpeaking(true);
-    const maxLength = Math.max(100, (Speech.maxSpeechInputLength || 3000) - 32);
-    const chunks = splitForSpeech(response.answer, maxLength);
-    const finish = () => { if (mountedRef.current) setSpeaking(false); };
-    const speakChunk = (index) => {
-      if (index >= chunks.length) {
-        finish();
-        return;
-      }
-      Speech.speak(chunks[index], {
-        language: 'en-US',
-        rate: 0.94,
-        onDone: () => speakChunk(index + 1),
-        onStopped: finish,
-        onError: finish,
-      });
-    };
-    speakChunk(0);
+    reader.read(response.answer, () => setSpeaking(false), () => {
+      setSpeaking(false);
+      setPlaybackError('Could not read this answer aloud. Check the English voice in your text-to-speech settings.');
+    });
   }
 
   async function openSource(url) {
@@ -244,7 +263,7 @@ export default function AdvisoryScreen({ token }) {
           textAlignVertical="top"
           autoCapitalize="sentences"
           autoCorrect
-          editable={!listening && !busy}
+          editable={!voiceBusy && !busy}
         />
         <View style={styles.inputFooter}>
           <Text style={styles.characterCount}>{question.length}/2000</Text>
@@ -254,15 +273,21 @@ export default function AdvisoryScreen({ token }) {
             accessibilityState={{ selected: listening }}
             style={[styles.voiceButton, listening && styles.voiceButtonActive, busy && styles.askButtonDisabled]}
             onPress={toggleVoiceInput}
-            disabled={busy}
+            disabled={busy || preparingVoice}
           >
-            <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{listening ? '■ Stop' : '🎙 Speak'}</Text>
+            <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{preparingVoice ? 'Starting…' : listening ? '■ Stop' : '🎙 Speak'}</Text>
           </TouchableOpacity>
         </View>
         {!!voiceStatus && <Text style={styles.voiceStatus}>{voiceStatus}</Text>}
+        {showSettings && (
+          <TouchableOpacity accessibilityRole="button" style={styles.modelButton}
+            onPress={() => Linking.openSettings().catch(() => setError('Open your device settings and allow microphone access for Agroassist.'))}>
+            <Text style={styles.modelButtonText}>Open app settings</Text>
+          </TouchableOpacity>
+        )}
         {needsOfflineModel && Platform.OS === 'android' && (
-          <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineEnglishModel}>
-            <Text style={styles.modelButtonText}>Download English offline model</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineEnglishModel} disabled={downloading}>
+            <Text style={styles.modelButtonText}>{downloading ? 'Waiting for Android…' : 'Download English offline model'}</Text>
           </TouchableOpacity>
         )}
         <Text style={styles.inputTip}>Voice input uses on-device English speech recognition. Spoken audio is not sent to Agroassist.</Text>
@@ -287,6 +312,8 @@ export default function AdvisoryScreen({ token }) {
               <View key={field.key} style={styles.contextField}>
                 <Text style={styles.fieldLabel}>{field.label}</Text>
                 <TextInput
+                  accessibilityLabel={field.label}
+                  editable={!busy}
                   value={context[field.key]}
                   onChangeText={(value) => updateContext(field.key, value)}
                   style={styles.contextInput}
@@ -304,9 +331,9 @@ export default function AdvisoryScreen({ token }) {
 
         <TouchableOpacity
           accessibilityRole="button"
-          style={[styles.askButton, (busy || listening || !question.trim()) && styles.askButtonDisabled]}
+          style={[styles.askButton, (busy || voiceBusy || !question.trim()) && styles.askButtonDisabled]}
           onPress={ask}
-          disabled={busy || listening || !question.trim()}
+          disabled={busy || voiceBusy || !question.trim()}
         >
           {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>Find grounded advice  →</Text>}
         </TouchableOpacity>
@@ -325,11 +352,13 @@ export default function AdvisoryScreen({ token }) {
           <View style={[styles.answerCard, response.needsMoreContext && styles.cautionCard]}>
             <View style={styles.answerHeader}>
               <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.needsMoreContext ? 'EVIDENCE LIMITED' : 'ADVISORY'}</Text></View>
-              <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} style={styles.speakButton}>
+              <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} disabled={voiceBusy}
+                style={[styles.speakButton, voiceBusy && styles.askButtonDisabled]}>
                 <Text style={styles.speakIcon}>{speaking ? '■' : '◖'}</Text>
                 <Text style={styles.speakText}>{speaking ? 'Stop' : 'Read aloud'}</Text>
               </TouchableOpacity>
             </View>
+            {!!playbackError && <Text accessibilityRole="alert" style={styles.limitationText}>{playbackError}</Text>}
             <Text style={styles.answerText}>{response.answer}</Text>
             {response.needsMoreContext && (
               <Text style={styles.limitationText}>The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.</Text>
@@ -363,7 +392,7 @@ export default function AdvisoryScreen({ token }) {
           <View style={styles.sourcesHeading}>
             <View>
               <Text style={styles.resultsTitle}>Sources used</Text>
-              <Text style={styles.resultsSubtitle}>Open a citation to view its original document</Text>
+              <Text style={styles.resultsSubtitle}>Passages that support this answer</Text>
             </View>
             <Text style={styles.sourceCount}>{response.citations?.length || 0}</Text>
           </View>
@@ -395,23 +424,9 @@ export default function AdvisoryScreen({ token }) {
   );
 }
 
-function splitForSpeech(text, maxLength) {
-  const chunks = [];
-  let current = '';
-  for (const word of text.split(/\s+/)) {
-    if (current && current.length + word.length + 1 > maxLength) {
-      chunks.push(current);
-      current = '';
-    }
-    current = current ? `${current} ${word}` : word;
-  }
-  if (current) chunks.push(current);
-  return chunks;
-}
-
 function voiceErrorMessage(code) {
   if (code === 'not-allowed') return 'Microphone permission was denied. Allow it in device settings or type your question.';
-  if (code === 'no-speech') return 'No speech was detected. Try again in a quiet place or type your question.';
+  if (code === 'no-speech' || code === 'speech-timeout') return 'No speech was detected. Try again in a quiet place or type your question.';
   if (code === 'language-not-supported') return 'English offline speech recognition is not available on this device. You can type your question.';
   if (code === 'service-not-allowed') return 'The device speech recognition service is unavailable. You can type your question.';
   return 'Voice input did not complete. Please try again or type your question.';
