@@ -60,16 +60,9 @@ class DiseaseDetectionTests(unittest.TestCase):
         sys.path.insert(0, str(SERVICE_DIR))
         ultralytics = types.ModuleType("ultralytics")
         ultralytics.YOLO = object
-        python_multipart = types.ModuleType("python_multipart")
-        python_multipart.__version__ = "0.0.13"
         pil = types.ModuleType("PIL")
         pil.Image = types.SimpleNamespace(open=lambda _file: FakeImage())
-        cls.module_stubs = {
-            "ultralytics": ultralytics,
-            "python_multipart": python_multipart,
-            "PIL": pil,
-        }
-        with patch.dict(sys.modules, cls.module_stubs):
+        with patch.dict(sys.modules, {"ultralytics": ultralytics, "PIL": pil}):
             spec = importlib.util.spec_from_file_location("disease_detection_tested", ROUTE_PATH)
             cls.route = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(cls.route)
@@ -85,7 +78,11 @@ class DiseaseDetectionTests(unittest.TestCase):
             paths.append(path)
             return models[len(paths) - 1]
 
-        with patch.dict(sys.modules, self.module_stubs), patch.object(self.route, "YOLO", side_effect=make_model):
+        weights = (self.route.MODEL1_PATH, self.route.MODEL2_PATH)
+        with (
+            patch.object(self.route, "YOLO", side_effect=make_model),
+            patch.object(Path, "is_file", autospec=True, side_effect=weights.__contains__),
+        ):
             response = asyncio.run(self.route.predict_disease(FakeFile(), crop))
         return response, paths
 

@@ -4,6 +4,7 @@
   "private": true,
   "main": "expo/AppEntry",
   "scripts": {
+    "test": "node --test",
     "start": "expo start --dev-client",
     "android": "expo run:android",
     "ios": "expo run:ios"

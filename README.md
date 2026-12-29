@@ -23,7 +23,7 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads settings from environment variables; set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `JWT_SECRET` in the process environment when running it outside Docker. Configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY` for advisories, and `OPENWEATHER_API_KEY` for forecasts.
 4. Run the FastAPI vision service using [`agroassist-vision-service/README.md`](agroassist-vision-service/README.md). Its two YOLO model weights must be present locally; they are intentionally excluded from Git.
 
-The Expo React Native app currently provides registration/sign-in, the home dashboard, the RAG advisory screen, and profile editing. See [`mobile/README.md`](mobile/README.md) for emulator and device setup.
+See the [mobile setup and English MVP checks](mobile/README.md) to install the Android development build and exercise the farmer workflows.
 
 ## Agricultural knowledge ingestion
 

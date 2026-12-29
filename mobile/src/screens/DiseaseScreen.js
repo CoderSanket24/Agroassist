@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { apiRequest } from '../api/client';
+import { plainText } from '../advisory/plainText.mjs';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const CROPS = [
@@ -284,7 +285,7 @@ function DetectionResult({ result, onOpenSource }) {
       {!!advice && (
         <View style={styles.adviceCard}>
           <Text style={styles.adviceEyebrow}>SOURCE-SUPPORTED GUIDANCE</Text>
-          <Text style={styles.adviceText}>{advice.answer}</Text>
+          <Text style={styles.adviceText}>{plainText(advice.answer)}</Text>
           {!!advice.confidence && (
             <View style={styles.adviceConfidence}>
               <Text style={styles.adviceConfidenceTitle}>Evidence retrieval: {Math.round(advice.confidence.score * 100)}% · {advice.confidence.level}</Text>
@@ -294,7 +295,7 @@ function DetectionResult({ result, onOpenSource }) {
           {!!advice.whyThisAdvice && (
             <View style={styles.whyCard}>
               <Text style={styles.whyTitle}>Why this advice?</Text>
-              <Text style={styles.whyText}>{advice.whyThisAdvice}</Text>
+              <Text style={styles.whyText}>{plainText(advice.whyThisAdvice)}</Text>
             </View>
           )}
           {!!result.adviceMessage && <Text style={styles.adviceNote}>{result.adviceMessage}</Text>}

@@ -4,15 +4,29 @@ The farmer client is an Expo React Native app. It includes registration/sign-in,
 
 ## Run locally
 
-1. Install Node.js 22.13 or newer and Android Studio with an Android emulator, or connect an Android phone with USB debugging enabled. Voice input uses native code, so use the development build instead of Expo Go.
+1. Install Node.js 22.13 or newer. Use an Android phone or an Android Studio emulator. Voice input needs an Agroassist development build. Expo Go lacks the native speech module.
 2. From this directory, copy `.env.example` to `.env`.
 3. For an Android emulator, keep `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080`. For a physical phone, set it to the computer's LAN address, for example `http://192.168.1.20:8080`. The phone and computer must be on the same network.
 4. Start PostgreSQL, Spring Boot, and the FastAPI vision service. Ensure both YOLO model weights are present and the backend can reach the vision service. Open the Spring Boot API port to the emulator or local network, and create an account through the app.
-5. Run `npm install`, then `npm run android` to build and install the native development app. For later sessions run `npm start` and open the installed Agroassist development app. On macOS, `npm run ios` builds for the iOS simulator.
+5. Run `npm ci`. If you have a development APK, install it on your phone. To build a new APK without Android Studio, run `npx eas-cli@latest build --platform android --profile development` and install the resulting APK. For a local Android Studio build, run `npm run android`.
+6. Run `npm start` and open Agroassist on the phone. Scan the development server QR code if needed. Restart the server after changing the API address.
 
-Voice transcription requires on-device English speech recognition. Android may need the English offline speech model downloaded through the in-app action; devices without on-device recognition can still use typed questions. The microphone is used only while recording a question, and audio is not sent to Agroassist.
+Android voice input needs Android 13 or newer and an on-device English recognizer. If prompted, download the English model in **Ask** and try **Speak** again after installation. Typed questions work without speech recognition. Audio stays on the device. Only the reviewed text and optional farm context are submitted.
+
+If microphone access was denied, use **Open app settings → Permissions → Microphone** and allow access while the app is in use. If Microphone is missing from the permission list, install a new development APK built with the current `app.json`. Restarting the JavaScript server alone cannot add a native permission. For local builds with an existing generated Android folder, run `npx expo prebuild --platform android` before rebuilding.
 
 The backend and mobile app use plain HTTP for local development. Keep the API bound to a trusted local network. For a deployed build, use HTTPS and a release-specific configuration.
+
+## English MVP checks
+
+Run `npm test` for the voice helper tests. For the following device checks, configure the [backend services](../README.md#local-setup) and [index the agricultural documents](../knowledge-base/README.md).
+
+- Register a test farmer, update the name and district in **Profile**, then verify both on **Home**. Sign out and sign back in. Check that the phone number is correct.
+- In **Ask**, deny microphone access once and verify that typing still works. Grant access, dictate a question, review the text, and add a crop. For a source that covers rice brown spot, try “What are the symptoms of brown spot disease in rice?”
+- Submit the question. Check the answer, retrieval score, explanation and citations. Try **Read aloud**, **Stop**, then replay to the end. Check that a question without supporting sources shows an evidence warning.
+- In **Weather**, test manual coordinates (for example, Pune at 18.52, 73.85) and current location. Verify the forecast and tips.
+- In **Detect**, select a supported crop and a clear leaf photo. Check the screening result and its confidence separately from any cited advice. Repeat with the camera on a phone.
+- Return to **Home** and check the counts and recent activity. Sign in with another farmer account to check that the histories stay separate.
 
 ## API integration
 
