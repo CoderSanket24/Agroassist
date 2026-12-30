@@ -19,7 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-public class AtlasVectorSearchService {
+public class AtlasVectorSearchService implements AdvisorySearch {
 
     private static final Pattern SOIL_TEST = Pattern.compile(
             "\\b(soil (health cards?|test(s|ing)?|sampl(e|ing))|shc)\\b", Pattern.CASE_INSENSITIVE);
@@ -53,7 +53,9 @@ public class AtlasVectorSearchService {
         this.vectorDimensions = vectorDimensions;
     }
 
-    public List<RetrievedChunk> search(AdvisoryRequest request) {
+    record Query(String text, String crop, boolean soilTest, boolean drought) {}
+
+    static Query queryFor(AdvisoryRequest request) {
         AdvisoryContext context = request.context();
         String crop = normalizeCrop(context == null ? null : context.crop());
         String query = request.question().trim();
@@ -61,9 +63,15 @@ public class AtlasVectorSearchService {
         if (context != null && context.growthStage() != null && !context.growthStage().isBlank()) {
             query += " " + context.growthStage().trim();
         }
+        return new Query(query, crop, SOIL_TEST.matcher(request.question()).find(), DROUGHT.matcher(query).find());
+    }
+
+    @Override
+    public List<RetrievedChunk> search(AdvisoryRequest request) {
+        var query = queryFor(request);
         float[] embedding;
         try {
-            embedding = embeddingModel.embed(query);
+            embedding = embeddingModel.embed(query.text());
         } catch (RuntimeException exception) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "The local query embedding model is unavailable", exception);
@@ -86,15 +94,15 @@ public class AtlasVectorSearchService {
                 .append("queryVector", queryVector)
                 .append("numCandidates", Math.min(candidates * 20, 10000))
                 .append("limit", candidates);
-        if (SOIL_TEST.matcher(request.question()).find()) {
+        if (query.soilTest()) {
             // A soil test applies to the holding even if a farmer supplies a crop.
             vectorStage.append("filter", new Document("metadata.topics", "soil-testing"));
-        } else if (!crop.isEmpty()) {
-            vectorStage.append("filter", new Document("metadata.crops", crop));
+        } else if (!query.crop().isEmpty()) {
+            vectorStage.append("filter", new Document("metadata.crops", query.crop()));
         }
 
         Document eligible = new Document("metadata.advisoryEligible", new Document("$ne", false));
-        if (!DROUGHT.matcher(query).find()) {
+        if (!query.drought()) {
             eligible.append("metadata.topics", new Document("$ne", "drought"));
         }
         List<Document> pipeline = List.of(
@@ -110,7 +118,7 @@ public class AtlasVectorSearchService {
             List<RetrievedChunk> chunks = new ArrayList<>();
             for (Document result : collection.aggregate(pipeline)) {
                 Document metadata = result.get("metadata", Document.class);
-                if (metadata == null || !matchesContext(metadata, context)) {
+                if (metadata == null || !matchesContext(metadata, request.context())) {
                     continue;
                 }
 

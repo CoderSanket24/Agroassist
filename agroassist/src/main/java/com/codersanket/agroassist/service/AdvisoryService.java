@@ -23,12 +23,12 @@ public class AdvisoryService {
             "Average similarity of the cited passages. This measures retrieval relevance, not the chance the advice is correct.";
     private static final String NO_MATCH_BASIS = "No verified citations were available to score.";
 
-    private final AtlasVectorSearchService vectorSearchService;
+    private final AdvisorySearch vectorSearchService;
     private final GeminiAnswerClient geminiAnswerClient;
     private final double minimumScore;
 
     public AdvisoryService(
-            AtlasVectorSearchService vectorSearchService,
+            AdvisorySearch vectorSearchService,
             GeminiAnswerClient geminiAnswerClient,
             @Value("${services.rag.minimum-score}") double minimumScore) {
         this.vectorSearchService = vectorSearchService;
@@ -73,7 +73,7 @@ public class AdvisoryService {
                 generated.needsMoreContext());
     }
 
-    private Map<String, String> toContextMap(AdvisoryContext context) {
+    static Map<String, String> toContextMap(AdvisoryContext context) {
         Map<String, String> values = new LinkedHashMap<>();
         if (context != null) {
             addIfPresent(values, "crop", context.crop());
@@ -84,7 +84,7 @@ public class AdvisoryService {
         return values;
     }
 
-    private void addIfPresent(Map<String, String> target, String key, String value) {
+    private static void addIfPresent(Map<String, String> target, String key, String value) {
         if (value != null && !value.isBlank()) {
             target.put(key, value.trim());
         }
