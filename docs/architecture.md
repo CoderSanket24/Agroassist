@@ -51,6 +51,10 @@ The ingestion pipeline is a separate repeatable task: extract documents, chunk w
 
 Each Atlas knowledge document uses this shape: `text`, `embedding`, and `metadata` containing `sourceId`, `title`, `organization`, `url`, `language`, `crops`, `topics`, `publishedDate`, `documentName`, `page`, `chunkIndex`, and `contentHash`. The vector index covers `embedding` plus filterable language, crop, topic, and source fields. Atlas requires a vector index to declare the vector path, dimensions, and similarity metric; fields used in vector filters must also be indexed as filter fields ([Atlas Vector Search index fields](https://www.mongodb.com/docs/atlas/atlas-vector-search/vector-search-type/)).
 
+## Advisory evaluation
+
+The [English comparison](../evaluation/README.md) runs only as an explicit test. The production implementation of `AdvisorySearch` queries Atlas. The benchmark substitutes exact local cosine search over the public summary files and reuses the query, context checks, generation and citation validation. The baseline sends the same question and farm context to the same Gemini model without retrieval. Neither mode receives the reference answers. The benchmark does not run the web application, access farmer activity or expose an ungrounded API. The independent Atlas test makes no Gemini calls.
+
 ## Cross-cutting decisions
 
 - Use versioned public endpoints under `/api/v1`.

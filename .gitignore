@@ -28,3 +28,6 @@ venv/
 
 # Local knowledge-base source documents may have separate redistribution terms
 knowledge-base/documents/*.pdf
+
+# Local reliability runs include unreviewed model output.
+/evaluation/runs/

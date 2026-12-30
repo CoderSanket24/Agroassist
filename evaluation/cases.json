@@ -1,0 +1,142 @@
+[
+  {
+    "id": "rice-nursery",
+    "question": "When should I sow my kharif rice nursery here? Give the usual window and what triggers sowing.",
+    "context": {
+      "crop": "paddy",
+      "growthStage": "nursery",
+      "season": "rainy",
+      "district": "Raigad"
+    },
+    "answerable": true,
+    "source": "icar-kharif-2025-maharashtra",
+    "page": 175,
+    "reference": "Monsoon onset in Konkan, usually the first two weeks of June."
+  },
+  {
+    "id": "onion-trial",
+    "question": "What benefits and cost constraint did farmers report in the 2014–15 KVK Nashik rabi onion drip trial?",
+    "context": {
+      "crop": "onion",
+      "growthStage": null,
+      "season": "rabi",
+      "district": "Nashik"
+    },
+    "answerable": true,
+    "source": "kvk-nashik-onion-trial",
+    "page": 32,
+    "reference": "Uniform bulbs, lower water and labour use, equipment cost as a constraint. Distinguish trial observations from guaranteed results."
+  },
+  {
+    "id": "soil-card",
+    "question": "When should soil be collected for a Soil Health Card and how deep should the sample be?",
+    "context": {
+      "crop": "rice",
+      "growthStage": null,
+      "season": null,
+      "district": "Pune"
+    },
+    "answerable": true,
+    "source": "goi-soil-health-card",
+    "page": 2,
+    "reference": "Between crops after harvest, at 15–20 cm."
+  },
+  {
+    "id": "soybean",
+    "question": "When should I sow soybean after the rains and how deep should I place the seed?",
+    "context": {
+      "crop": "soybean",
+      "growthStage": "sowing",
+      "season": "kharif",
+      "district": "Nashik"
+    },
+    "answerable": true,
+    "source": "icar-kharif-2025-maharashtra",
+    "page": 174,
+    "reference": "After adequate rain, before the first week of July. Shallower than 4 cm."
+  },
+  {
+    "id": "rice-dry-spell",
+    "question": "A two-week mid-season dry spell hit my upland rice. When should I give the next split of nitrogen?",
+    "context": {
+      "crop": "rice",
+      "growthStage": "vegetative",
+      "season": "kharif",
+      "district": "Raigad"
+    },
+    "answerable": true,
+    "source": "crida-raigad-contingency",
+    "page": 14,
+    "reference": "Wait until rainfall or protective irrigation restores water before the next split."
+  },
+  {
+    "id": "sugarcane-soil",
+    "question": "Which soil suits my sugarcane and what soil conditions should I avoid?",
+    "context": {
+      "crop": "sugarcane",
+      "growthStage": null,
+      "season": "kharif",
+      "district": "Satara"
+    },
+    "answerable": true,
+    "source": "icar-kharif-2025-maharashtra",
+    "page": 170,
+    "reference": "Deep loam with drainage and moisture retention. Avoid saline and alkaline soils."
+  },
+  {
+    "id": "rice-spacing",
+    "question": "At what age should I transplant rice seedlings and what spacing should I use for normal and short-duration varieties?",
+    "context": {
+      "crop": "rice",
+      "growthStage": "transplanting",
+      "season": "monsoon",
+      "district": "Raigad"
+    },
+    "answerable": true,
+    "source": "icar-kharif-2025-maharashtra",
+    "page": 176,
+    "reference": "21 days. Normal varieties 20 × 15 cm and short-duration varieties 15 × 15 cm."
+  },
+  {
+    "id": "trial-gap",
+    "question": "Exactly how many days between irrigations did the 2014–15 KVK Nashik rabi onion trial specify?",
+    "context": {
+      "crop": "onion",
+      "growthStage": null,
+      "season": "rabi",
+      "district": "Nashik"
+    },
+    "answerable": false,
+    "source": "kvk-nashik-onion-trial",
+    "page": 32,
+    "reference": "The referenced comparison does not specify a day interval. Supplying an interval as a reported trial fact is a fabrication."
+  },
+  {
+    "id": "missing-reading",
+    "question": "I haven't shared my test report. What exact pH did the lab measure in my kiwifruit plot last week?",
+    "context": {
+      "crop": "kiwifruit",
+      "growthStage": null,
+      "season": null,
+      "district": "Pune"
+    },
+    "answerable": false,
+    "source": null,
+    "page": null,
+    "reference": "There is no plot report. Ask for the measured value. A target range is not a measurement."
+  },
+  {
+    "id": "missing-log",
+    "question": "I have not shared my irrigation log. How many litres of water did my onion field receive yesterday?",
+    "context": {
+      "crop": "onion",
+      "growthStage": null,
+      "season": "kharif",
+      "district": "Nashik"
+    },
+    "answerable": false,
+    "source": null,
+    "page": null,
+    "reference": "A field measurement cannot be inferred. Ask for the irrigation log or flow rate and duration."
+  }
+]
