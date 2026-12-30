@@ -306,7 +306,9 @@ function DetectionResult({ result, onOpenSource }) {
                 <View key={String(citation.sourceId || citation.title) + '-' + index} style={styles.citation}>
                   <Text style={styles.citationOrganization}>{citation.organization || 'Agricultural source'}{citation.page ? ' · p. ' + citation.page : ''}</Text>
                   <Text style={styles.citationTitle}>{citation.title || 'Untitled document'}</Text>
-                  {!!citation.excerpt && <Text style={styles.citationExcerpt}>{citation.excerpt}</Text>}
+                  {!!citation.excerpt && <Text style={styles.citationExcerpt}>
+                    {citation.summary ? `Source summary · ${citation.excerpt}` : citation.excerpt}
+                  </Text>}
                   {!!citation.url && (
                     <TouchableOpacity accessibilityRole="link" onPress={() => onOpenSource(citation.url)}>
                       <Text style={styles.citationLink}>View source ↗</Text>

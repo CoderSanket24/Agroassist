@@ -27,7 +27,7 @@ See the [mobile setup and English MVP checks](mobile/README.md) to install the A
 
 ## Agricultural knowledge ingestion
 
-The ingestion utility is available under [`knowledge-base/`](knowledge-base/README.md). It converts approved PDF, Markdown, or text sources to chunks and embeddings, then upserts them with citation metadata to MongoDB Atlas. The Spring Boot advisory endpoint now embeds farmer questions with the same multilingual model, retrieves Atlas chunks, and asks Gemini for a structured, source-grounded response.
+The [knowledge base](knowledge-base/README.md) includes English summaries linked to pages in four agricultural publications and reviewed page maps for two locally supplied disease PDFs. The ingestion utility supports those summaries, PDF, Markdown and text sources. Existing installations can refresh PDF tags without replacing vectors. The Spring Boot advisory endpoint uses the same embedding model as ingestion, checks crop, season and district context, and asks Gemini for a cited answer.
 
 ## Current implementation status
 

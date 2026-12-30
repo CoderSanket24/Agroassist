@@ -5,7 +5,7 @@ import tempfile
 import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,14 +20,11 @@ def load_ingest_module():
     pymongo = types.ModuleType("pymongo")
     pymongo.MongoClient = object
     pymongo.ReplaceOne = object
-    sentence_transformers = types.ModuleType("sentence_transformers")
-    sentence_transformers.SentenceTransformer = object
 
     with patch.dict(sys.modules, {
         "dotenv": dotenv,
         "pypdf": pypdf,
         "pymongo": pymongo,
-        "sentence_transformers": sentence_transformers,
     }):
         spec = importlib.util.spec_from_file_location("agroassist_ingest_tested", INGEST_PATH)
         module = importlib.util.module_from_spec(spec)
@@ -40,6 +37,69 @@ ingest = load_ingest_module()
 
 
 class IngestionHelperTests(unittest.TestCase):
+    def test_reviewed_pdf_pages_preserve_chunks_but_limit_crop_tags(self):
+        source = next(s for s in ingest.load_manifest(ingest.DEFAULT_MANIFEST)
+                      if s["sourceId"] == "neotia-field-horticultural-crop-disease-management-i")
+        self.assertEqual(["rice"], ingest.page_tags(source, 10)["crops"])
+        self.assertEqual(["tomato"], ingest.page_tags(source, 28)["crops"])
+        self.assertEqual({"crops": [], "advisoryEligible": False}, ingest.page_tags(source, 4))
+        with self.assertRaisesRegex(ValueError, "PDF changed"):
+            ingest.check_review(source, "another edition", {10})
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ingest.check_review(source, source["reviewedHash"], {10})
+
+    def test_refresh_only_changes_page_tags_for_matching_edition(self):
+        source = {"sourceId": "manual", "reviewedHash": "digest", "advisoryPages": {"10": ["rice"]}}
+        collection = Mock()
+        collection.distinct.return_value = [1, 10]
+        collection.bulk_write.return_value = types.SimpleNamespace(modified_count=1, matched_count=3)
+        update = Mock(side_effect=lambda query, operation: (query, operation))
+        with patch.dict(sys.modules, {"pymongo": types.SimpleNamespace(UpdateMany=update)}):
+            ingest.refresh_tags(collection, source, "digest")
+        query = {"metadata.sourceId": "manual", "metadata.contentHash": "digest"}
+        collection.distinct.assert_called_once_with("metadata.page", query)
+        writes = collection.bulk_write.call_args.args[0]
+        self.assertCountEqual(writes, [
+            ({**query, "metadata.page": 1},
+             {"$set": {"metadata.crops": [], "metadata.advisoryEligible": False}}),
+            ({**query, "metadata.page": 10},
+             {"$set": {"metadata.crops": ["rice"], "metadata.advisoryEligible": True}}),
+        ])
+        collection.delete_many.assert_not_called()
+
+    def test_refresh_does_not_write_if_reviewed_pages_are_missing(self):
+        source = {"sourceId": "manual", "reviewedHash": "digest", "advisoryPages": {"10": ["rice"]}}
+        collection = Mock()
+        collection.distinct.return_value = [1]
+        with self.assertRaisesRegex(ValueError, "missing"):
+            ingest.refresh_tags(collection, source, "digest")
+        collection.bulk_write.assert_not_called()
+
+    def test_summary_citation_and_tags_are_specific_to_the_page(self):
+        sources = ingest.load_manifest(ingest.DEFAULT_MANIFEST)
+        source = next(s for s in sources if s["sourceId"] == "icar-kharif-2025-maharashtra")
+        path = ingest.DEFAULT_DOCUMENTS_DIR / source["file"]
+        digest, rows = ingest.extract_source(path, 900, 120)
+        docs = ingest.make_documents(source, path, digest, rows, [[1.0]] * len(rows), "model")
+        self.assertEqual(len(rows), len(set(d["_id"] for d in docs)))
+        rice = next(d for d in docs if d["metadata"]["page"] == 176)
+        self.assertTrue(rice["metadata"]["url"].endswith("#page=176"))
+        self.assertTrue(rice["metadata"]["summary"])
+        self.assertEqual(["rice"], rice["metadata"]["crops"])
+        self.assertIn("raigad", rice["metadata"]["districts"])
+        self.assertNotIn("pune", rice["metadata"]["districts"])
+        self.assertEqual("kharif", rice["metadata"]["season"])
+
+    def test_summaries_reject_lost_provenance_or_invalid_scope(self):
+        row = {"text": "A summary", "page": 1, "crops": ["rice"], "topics": ["sowing"]}
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            path = Path(directory) / "review.json"
+            for invalid in ({"page": 0}, {"page": True}, {"districts": "Pune"}, {"season": "unknown"},
+                            {"topics": []}, {"text": " "}, {"text": "x" * 31}):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    path.write_text(json.dumps([{**row, **invalid}]), encoding="utf-8")
+                    ingest.extract_source(path, 30, 5)
+
     def test_split_text_normalizes_newlines_and_keeps_overlap(self):
         chunks = ingest.split_text("alpha beta\r\ngamma delta epsilon", 12, 3)
         self.assertGreater(len(chunks), 1)

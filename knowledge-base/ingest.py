@@ -14,7 +14,6 @@ from typing import Any
 from dotenv import load_dotenv
 from pypdf import PdfReader
 from pymongo import MongoClient, ReplaceOne
-from sentence_transformers import SentenceTransformer
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +29,7 @@ class Chunk:
     text: str
     page: int | None
     index: int
+    summary: dict[str, Any] | None = None
 
 
 def parse_args() -> argparse.Namespace:
@@ -40,6 +40,9 @@ def parse_args() -> argparse.Namespace:
                         help="Directory containing manifest source files")
     parser.add_argument("--dry-run", action="store_true",
                         help="Validate inputs and report chunk counts without loading models or connecting to Atlas")
+    parser.add_argument("--source", action="append", help="Process only this sourceId (repeatable)")
+    parser.add_argument("--refresh-tags", action="store_true",
+                        help="Update only reviewed PDF page metadata, preserving original text and embeddings")
     return parser.parse_args()
 
 
@@ -72,7 +75,7 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
-        raise ValueError(f"Manifest not found: {path}. Copy sources.example.json to sources.json first.") from exc
+        raise ValueError(f"Manifest not found: {path}. Restore sources.json or supply --manifest.") from exc
     except json.JSONDecodeError as exc:
         raise ValueError(f"Manifest is not valid JSON ({path}:{exc.lineno}:{exc.colno}): {exc.msg}") from exc
 
@@ -101,6 +104,17 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
                 raise ValueError(f"{list_field} for {source_id} must be an array of strings")
             entry[list_field] = [value.strip().lower() for value in values if value.strip()]
         entry["file"] = entry["file"].strip()
+        if "advisoryPages" in entry:
+            pages = entry["advisoryPages"]
+            if (not entry["file"].lower().endswith(".pdf") or not isinstance(pages, dict) or not pages
+                    or not re.fullmatch(r"[a-f0-9]{64}", str(entry.get("reviewedHash", "")))):
+                raise ValueError(f"Expected a reviewed PDF and page map for {source_id}")
+            for key, crops in pages.items():
+                if (not re.fullmatch(r"[1-9][0-9]*", key) or not isinstance(crops, list)
+                        or any(crop not in entry["crops"] for crop in crops)):
+                    raise ValueError(f"Invalid page or crop for {source_id} at {key}")
+        if entry["file"].lower().endswith(".json") and not str(entry.get("url", "")).startswith("https://"):
+            raise ValueError(f"Reviewed summaries need an HTTPS source URL for {source_id}")
     return manifest
 
 
@@ -111,8 +125,8 @@ def resolve_source_path(documents_dir: Path, source_file: str) -> Path:
         raise ValueError(f"Source file must be inside the documents directory: {source_file}")
     if not resolved.is_file():
         raise ValueError(f"Source document does not exist: {resolved}")
-    if resolved.suffix.lower() not in {".pdf", ".txt", ".md"}:
-        raise ValueError(f"Unsupported source file type for {resolved.name}; use PDF, TXT, or Markdown")
+    if resolved.suffix.lower() not in {".pdf", ".txt", ".md", ".json"}:
+        raise ValueError(f"Unsupported source file type for {resolved.name}")
     return resolved
 
 
@@ -140,11 +154,39 @@ def split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
     return chunks
 
 
+def reviewed_summaries(path: Path, chunk_size: int) -> list[Chunk]:
+    rows = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(rows, list) or not rows:
+        raise ValueError(f"Expected a non-empty summary list in {path.name}")
+    chunks = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict) or type(row.get("page")) is not int or row["page"] < 1:
+            raise ValueError(f"Missing PDF page on summary {index + 1} of {path.name}")
+        text = row.get("text")
+        if not isinstance(text, str) or not 0 < len(text.strip()) <= chunk_size:
+            raise ValueError(f"Blank or oversized summary {index + 1} of {path.name}")
+        tags = {}
+        for field in ("crops", "topics", "districts"):
+            values = row.get(field, [] if field == "districts" else None)
+            if (not isinstance(values, list) or (field == "topics" and not values)
+                    or any(not isinstance(v, str) or not v.strip() for v in values)):
+                raise ValueError(f"Invalid {field} on summary {index + 1} of {path.name}")
+            tags[field] = [v.strip().lower() for v in values]
+        if "season" in row:
+            if row["season"] not in ("kharif", "rabi", "zaid"):
+                raise ValueError(f"Invalid season on summary {index + 1} of {path.name}")
+            tags["season"] = row["season"]
+        chunks.append(Chunk(text.strip(), row["page"], index, tags))
+    return chunks
+
+
 def extract_source(path: Path, chunk_size: int, overlap: int) -> tuple[str, list[Chunk]]:
     content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
     chunks: list[Chunk] = []
     next_index = 0
 
+    if path.suffix.lower() == ".json":
+        return content_hash, reviewed_summaries(path, chunk_size)
     if path.suffix.lower() == ".pdf":
         reader = PdfReader(str(path))
         for page_number, page in enumerate(reader.pages, start=1):
@@ -160,6 +202,35 @@ def extract_source(path: Path, chunk_size: int, overlap: int) -> tuple[str, list
     if not chunks:
         raise ValueError(f"No selectable text was extracted from {path.name}; OCR scanned PDFs before ingestion")
     return content_hash, chunks
+
+
+def page_tags(source: dict[str, Any], page: int | None) -> dict[str, Any]:
+    pages = source["advisoryPages"]
+    return {"crops": pages.get(str(page), []), "advisoryEligible": str(page) in pages}
+
+
+def check_review(source: dict[str, Any], content_hash: str, pages: set[int | None]) -> None:
+    if "advisoryPages" not in source:
+        return
+    if content_hash != source["reviewedHash"]:
+        raise ValueError(f"PDF changed for {source['sourceId']}. Review its page map first.")
+    if not {int(key) for key in source["advisoryPages"]}.issubset(pages):
+        raise ValueError(f"Reviewed pages are missing for {source['sourceId']}")
+
+
+def refresh_tags(collection, source: dict[str, Any], content_hash: str) -> None:
+    query = {"metadata.sourceId": source["sourceId"], "metadata.contentHash": content_hash}
+    pages = set(collection.distinct("metadata.page", query))
+    check_review(source, content_hash, pages)
+    from pymongo import UpdateMany
+    updates = [
+        UpdateMany({**query, "metadata.page": page},
+                   {"$set": {f"metadata.{key}": val for key, val in page_tags(source, page).items()}})
+        for page in pages
+    ]
+    result = collection.bulk_write(updates, ordered=False)
+    LOG.info("Updated tags on %d of %d matched chunks for %s",
+             result.modified_count, result.matched_count, source["sourceId"])
 
 
 def stable_chunk_id(source_id: str, content_hash: str, page: int | None, chunk_index: int) -> str:
@@ -194,6 +265,12 @@ def make_documents(
             "embeddingModel": model_name,
             "ingestedAt": ingested_at,
         }
+        if "advisoryPages" in source:
+            metadata.update(page_tags(source, chunk.page))
+        if chunk.summary is not None:
+            metadata.update(chunk.summary)
+            metadata["summary"] = True
+            metadata["url"] = source["url"].split("#", 1)[0] + f"#page={chunk.page}"
         documents.append({
             "_id": stable_chunk_id(source["sourceId"], content_hash, chunk.page, chunk.index),
             "text": chunk.text,
@@ -208,12 +285,22 @@ def main() -> int:
     args = parse_args()
     settings = load_settings()
     manifest = load_manifest(args.manifest)
+    if args.source:
+        unknown = set(args.source) - {s["sourceId"] for s in manifest}
+        if unknown:
+            raise ValueError(f"Unknown sources: {sorted(unknown)}")
+        manifest = [s for s in manifest if s["sourceId"] in args.source]
+    if args.refresh_tags:
+        manifest = [s for s in manifest if "advisoryPages" in s]
+        if not manifest:
+            raise ValueError("No PDF page maps selected")
     documents_dir = args.documents_dir.resolve()
 
     prepared_sources = []
     for source in manifest:
         path = resolve_source_path(documents_dir, source["file"])
         content_hash, chunks = extract_source(path, settings["chunk_size"], settings["chunk_overlap"])
+        check_review(source, content_hash, {chunk.page for chunk in chunks})
         prepared_sources.append((source, path, content_hash, chunks))
         LOG.info("Prepared %s: %d chunks (%s)", source["sourceId"], len(chunks), path.name)
 
@@ -225,6 +312,14 @@ def main() -> int:
     if not settings["mongo_uri"]:
         raise ValueError("MONGODB_ATLAS_URI is not set; add it to the root .env file or process environment")
 
+    if args.refresh_tags:
+        with MongoClient(settings["mongo_uri"], serverSelectionTimeoutMS=10000) as client:
+            collection = client[settings["database"]][settings["collection"]]
+            for source, _, content_hash, _ in prepared_sources:
+                refresh_tags(collection, source, content_hash)
+        return 0
+
+    from sentence_transformers import SentenceTransformer
     LOG.info("Loading embedding model %s", settings["model"])
     model = SentenceTransformer(settings["model"])
     actual_dimensions = model.get_sentence_embedding_dimension()

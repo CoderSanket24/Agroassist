@@ -1,0 +1,82 @@
+[
+  {
+    "page": 168,
+    "crops": ["rice"],
+    "topics": ["sowing", "nursery"],
+    "districts": ["Ahmednagar", "Pune", "Satara", "Sangli", "Kolhapur", "Solapur"],
+    "season": "kharif",
+    "text": "Western Maharashtra kharif rice nurseries start with monsoon rains, late May to mid-June."
+  },
+  {
+    "page": 169,
+    "crops": ["rice"],
+    "topics": ["transplanting"],
+    "districts": ["Ahmednagar", "Pune", "Satara", "Sangli", "Kolhapur", "Solapur"],
+    "season": "kharif",
+    "text": "Western Maharashtra kharif rice seedlings with three or four leaves are usually ready for transplanting at 20–25 days. Drain beds 2–3 days beforehand."
+  },
+  {
+    "page": 170,
+    "crops": ["sugarcane"],
+    "topics": ["soil", "land-preparation"],
+    "districts": ["Ahmednagar", "Pune", "Satara", "Sangli", "Kolhapur", "Solapur"],
+    "season": "kharif",
+    "text": "Western Maharashtra sugarcane needs deep loam that drains yet holds moisture. Avoid saline and alkaline fields."
+  },
+  {
+    "page": 173,
+    "crops": ["cotton"],
+    "topics": ["irrigation", "drainage"],
+    "districts": ["Jalgaon", "Dhule", "Nandurbar", "Nashik"],
+    "season": "kharif",
+    "text": "In northern Maharashtra, drain cotton fields to prevent early waterlogging. Give protective irrigation during extended dry spells, especially at flowering and boll development."
+  },
+  {
+    "page": 174,
+    "crops": ["soybean"],
+    "topics": ["sowing"],
+    "districts": ["Jalgaon", "Dhule", "Nandurbar", "Nashik"],
+    "season": "kharif",
+    "text": "In northern Maharashtra, sow kharif soybean after good rain, before the first week of July. Keep seeds shallower than 4 cm."
+  },
+  {
+    "page": 175,
+    "crops": ["banana"],
+    "topics": ["drainage", "planting"],
+    "districts": ["Jalgaon", "Dhule", "Nandurbar", "Nashik"],
+    "season": "kharif",
+    "text": "Northern Maharashtra banana planting uses paired rows on raised beds after two or three monsoon showers. Maintain drainage in heavy rain."
+  },
+  {
+    "page": 175,
+    "crops": ["rice"],
+    "topics": ["sowing", "nursery"],
+    "districts": ["Mumbai", "Mumbai Suburban", "Thane", "Palghar", "Raigad", "Ratnagiri", "Sindhudurg"],
+    "season": "kharif",
+    "text": "In Konkan, including Raigad, sow the kharif rice nursery when monsoon rains begin, typically in the first two weeks of June."
+  },
+  {
+    "page": 176,
+    "crops": ["rice"],
+    "topics": ["nursery", "irrigation", "drainage"],
+    "districts": ["Mumbai", "Mumbai Suburban", "Thane", "Palghar", "Raigad", "Ratnagiri", "Sindhudurg"],
+    "season": "kharif",
+    "text": "For Konkan kharif rice nurseries with poor drainage, raise the beds. Avoid stagnant water and maintain 2–3 cm initially."
+  },
+  {
+    "page": 176,
+    "crops": ["rice"],
+    "topics": ["transplanting"],
+    "districts": ["Mumbai", "Mumbai Suburban", "Thane", "Palghar", "Raigad", "Ratnagiri", "Sindhudurg"],
+    "season": "kharif",
+    "text": "For Konkan kharif rice, transplant 21-day seedlings. Use 20 × 15 cm spacing for normal varieties and 15 × 15 cm for short-duration ones."
+  },
+  {
+    "page": 177,
+    "crops": ["mango"],
+    "topics": ["planting", "drainage"],
+    "districts": ["Mumbai", "Mumbai Suburban", "Thane", "Palghar", "Raigad", "Ratnagiri", "Sindhudurg"],
+    "season": "kharif",
+    "text": "For new Konkan mango plantings, choose well-drained land. Stake saplings and keep the graft above soil."
+  }
+]

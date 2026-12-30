@@ -20,7 +20,8 @@ import org.springframework.stereotype.Service;
 public class AdvisoryService {
 
     private static final String CONFIDENCE_BASIS =
-            "Mean Atlas similarity of the cited passages; this is a retrieval signal, not a calibrated probability.";
+            "Average similarity of the cited passages. This measures retrieval relevance, not the chance the advice is correct.";
+    private static final String NO_MATCH_BASIS = "No verified citations were available to score.";
 
     private final AtlasVectorSearchService vectorSearchService;
     private final GeminiAnswerClient geminiAnswerClient;
@@ -38,8 +39,7 @@ public class AdvisoryService {
     public AdvisoryResponse answer(AdvisoryRequest request) {
         String language = request.language() == null ? "en" : request.language();
         AdvisoryContext context = request.context();
-        String crop = context == null ? null : context.crop();
-        List<RetrievedChunk> retrieved = vectorSearchService.search(request.question(), crop);
+        List<RetrievedChunk> retrieved = vectorSearchService.search(request);
         List<RetrievedChunk> relevant = retrieved.stream()
                 .filter(chunk -> chunk.score() >= minimumScore)
                 .toList();
@@ -51,16 +51,13 @@ public class AdvisoryService {
         GeminiAnswerClient.GeneratedAdvisory generated = geminiAnswerClient.generate(
                 request.question(), language, toContextMap(context), relevant);
         Set<String> retrievedIds = relevant.stream().map(RetrievedChunk::chunkId).collect(Collectors.toSet());
-        Set<String> citedIds = generated.citedChunkIds().stream()
-                .filter(retrievedIds::contains)
-                .collect(Collectors.toSet());
+        Set<String> citedIds = Set.copyOf(generated.citedChunkIds());
+        if (citedIds.isEmpty() || !retrievedIds.containsAll(citedIds)) {
+            return noCitationResponse(language);
+        }
         List<RetrievedChunk> citedChunks = relevant.stream()
                 .filter(chunk -> citedIds.contains(chunk.chunkId()))
                 .toList();
-
-        if (citedChunks.isEmpty()) {
-            return noCitationResponse(language);
-        }
 
         List<AdvisoryCitation> citations = citedChunks.stream()
                 .map(RetrievedChunk::citation)
@@ -105,15 +102,15 @@ public class AdvisoryService {
         String answer = switch (language) {
             case "hi" -> "उपलब्ध कृषि स्रोतों में इस प्रश्न का सुरक्षित उत्तर देने के लिए पर्याप्त प्रासंगिक जानकारी नहीं मिली। कृपया फसल और उसकी अवस्था बताएं।";
             case "mr" -> "उपलब्ध कृषी स्रोतांमध्ये या प्रश्नाचे सुरक्षित उत्तर देण्यासाठी पुरेशी संबंधित माहिती सापडली नाही. कृपया पीक आणि त्याची अवस्था सांगा.";
-            default -> "I could not find enough relevant agricultural source material to answer safely. Please add the crop and its growth stage.";
+            default -> "I could not find enough evidence for this question. Try a more specific question or check the crop, stage, season and district.";
         };
         String why = switch (language) {
             case "hi" -> "कोई भी प्राप्त स्रोत अंश प्रासंगिकता सीमा तक नहीं पहुंचा, इसलिए सलाह नहीं बनाई गई।";
             case "mr" -> "मिळालेल्या स्रोतांपैकी कोणताही आवश्यक संबंधितता मर्यादेपर्यंत पोहोचला नाही, म्हणून सल्ला तयार केला नाही.";
-            default -> "No retrieved source passage met the relevance threshold, so no recommendation was generated.";
+            default -> "No available passage matched the farm context and relevance requirements.";
         };
         return new AdvisoryResponse(UUID.randomUUID(), answer, language,
-                new AdvisoryConfidence(0.0, "low", CONFIDENCE_BASIS), why, List.of(), true);
+                new AdvisoryConfidence(0.0, "low", NO_MATCH_BASIS), why, List.of(), true);
     }
 
     private AdvisoryResponse noCitationResponse(String language) {
