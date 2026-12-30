@@ -1,0 +1,26 @@
+[
+  {
+    "page": 11,
+    "crops": ["rice"],
+    "topics": ["drought", "sowing"],
+    "districts": ["Raigad"],
+    "season": "kharif",
+    "text": "In Raigad, the district plan distinguishes a two-week delay of the monsoon from a dry spell after planting. For the two-week delay it lists short-duration rice on uplands and midlands, and mid-to-late varieties on deep lowland soil. Check the local land type first."
+  },
+  {
+    "page": 13,
+    "crops": ["rice"],
+    "topics": ["drought", "irrigation", "transplanting"],
+    "districts": ["Raigad"],
+    "season": "kharif",
+    "text": "For upland rice in Raigad, if the monsoon starts normally but a 15–20 day dry spell coincides with transplanting, the district plan suggests protective irrigation. A pond or stream can supply water for puddling where available."
+  },
+  {
+    "page": 14,
+    "crops": ["rice"],
+    "topics": ["drought", "irrigation", "nutrient-management"],
+    "districts": ["Raigad"],
+    "season": "kharif",
+    "text": "For vegetative-stage upland rice in Raigad during a two-week mid-season drought, the plan advises waiting for rainfall or protective irrigation before the next split nitrogen application. Maintain field water with protective irrigation where possible."
+  }
+]

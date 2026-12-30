@@ -1,0 +1,17 @@
+question,crop,stage,season,district,expectedSource,expectedPage
+What are the symptoms of brown spot disease in rice?,rice,,kharif,Raigad,neotia-field-horticultural-crop-disease-management-i,10
+How can I recognise tomato early blight?,tomato,,,,neotia-field-horticultural-crop-disease-management-i,28
+When should I sow my rice nursery?,paddy,nursery,rainy,Raigad,icar-kharif-2025-maharashtra,175
+When should I sow my rice nursery?,rice,nursery,kharif,Pune,icar-kharif-2025-maharashtra,168
+How much water should I keep in my rice nursery?,rice,nursery,monsoon,Raigad,icar-kharif-2025-maharashtra,176
+What about nitrogen during a long mid-season dry spell on upland rice?,rice,vegetative,rainy,Raigad,crida-raigad-contingency,14
+What are the benefits of drip irrigation for onions?,onion,,rabi,Nashik,kvk-nashik-onion-trial,32
+How can I use a Soil Health Card for fertilizer planning?,rice,,,Pune,goi-soil-health-card,2
+Which soil suits sugarcane?,sugarcane,,kharif,Satara,icar-kharif-2025-maharashtra,170
+When do I sow soybean?,soybean,,kharif,Nashik,icar-kharif-2025-maharashtra,174
+How do I water my onion crop?,onion,,kharif,Nashik,,
+What soil is suitable for sugarcane?,sugarcane,,rainy,Raigad,,
+How do I grow kiwi fruit?,kiwifruit,,,,,
+What's the best way to farming,Rice,,Rainy,Raigad,icar-kharif-2025-maharashtra,175
+How do I prevent disease in a greenhouse?,,,,,plant-pathology-and-disease-management-2024,36
+When should I sow my kharif rice nursery in Raigad?,paddy,nursery,Rainy,Raigad,icar-kharif-2025-maharashtra,175

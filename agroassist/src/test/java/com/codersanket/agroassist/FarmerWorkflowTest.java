@@ -74,7 +74,7 @@ class FarmerWorkflowTest {
     void homeCountsSuccessfulRequestsAndShowsOnlyTheFarmersTenLatestActivities() throws Exception {
         String first = register("9100000003");
         String second = register("9100000004");
-        when(search.search("Brown spot symptoms?", "rice"))
+        when(search.search(any()))
                 .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE))
                 .thenReturn(List.of());
         when(weather.getForecast(18.5, 73.8, null, null)).thenReturn(new WeatherForecastResponse(

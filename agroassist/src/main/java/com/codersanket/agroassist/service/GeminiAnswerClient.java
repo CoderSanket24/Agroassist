@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -75,7 +74,13 @@ public class GeminiAnswerClient {
                                 + "Use only the supplied passages for factual agricultural recommendations. "
                                 + "Do not invent source names, facts, pesticides, dosages, or citations. "
                                 + "If the passages do not support a safe answer, say so and set needsMoreContext to true. "
-                                + "Write plainly for a farmer. Return only fields matching the required JSON schema."))),
+                                + "Use local guidance only for the place, season and growth stage it describes. "
+                                + "Name that scope in the answer when it matters. If context is missing, describe "
+                                + "the relevant conditions or ask a focused follow-up. Do not combine conflicting regions. "
+                                + "A historical trial is an example, not a current prescription. "
+                                + "Do not turn a lab experiment or general prevention advice into a field treatment. "
+                                + "Give short, practical steps in plain text without Markdown. Explain what the evidence "
+                                + "supports and any limitations. Return only fields matching the required JSON schema."))),
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", prompt)))),
                 "generationConfig", Map.of(
                         "responseMimeType", "application/json",
@@ -137,6 +142,7 @@ public class GeminiAnswerClient {
             item.put("organization", chunk.citation().organization());
             item.put("url", chunk.citation().url());
             item.put("page", chunk.citation().page());
+            item.put("summary", chunk.citation().summary());
             item.put("text", chunk.text());
             return item;
         }).toList();

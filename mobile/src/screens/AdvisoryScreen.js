@@ -404,7 +404,9 @@ export default function AdvisoryScreen({ token }) {
                   <View style={styles.sourceCopy}>
                     <Text style={styles.sourceOrganization}>{citation.organization || 'Agricultural source'}{citation.page ? ` · p. ${citation.page}` : ''}</Text>
                     <Text style={styles.sourceTitle}>{citation.title || 'Untitled document'}</Text>
-                    {!!citation.excerpt && <Text style={styles.excerpt} numberOfLines={4}>“{citation.excerpt}”</Text>}
+                    {!!citation.excerpt && <Text style={styles.excerpt} numberOfLines={4}>
+                      {citation.summary ? `Source summary · ${citation.excerpt}` : `“${citation.excerpt}”`}
+                    </Text>}
                     {!!citation.url && (
                       <TouchableOpacity onPress={() => openSource(citation.url)} accessibilityRole="link">
                         <Text style={styles.sourceLink}>View source ↗</Text>

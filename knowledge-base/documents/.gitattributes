@@ -1,0 +1,2 @@
+# Keep content hashes and Atlas passage IDs stable across Windows and Linux.
+*.json text eol=lf

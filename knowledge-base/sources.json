@@ -16,6 +16,16 @@
       "banana"
     ],
     "topics": ["plant-pathology", "disease-diagnosis", "disease-management"],
+    "reviewedHash": "91be6c9a5246b4309f07f80b01b2e0a74bdf3edf98e0f639671b3e660fadbaa7",
+    "advisoryPages": {
+      "10": ["rice"], "12": ["rice"],
+      "14": ["maize"], "15": ["maize"],
+      "18": ["gram"], "19": ["gram"],
+      "21": ["groundnut"], "22": ["groundnut"],
+      "24": ["guava"], "26": ["cruciferous vegetables"],
+      "28": ["tomato"], "29": ["tomato"],
+      "32": ["bean"], "34": ["banana"]
+    },
     "file": "Diseases-of-field-and-horticultural-crop-and-their-management-1.pdf"
   },
   {
@@ -23,8 +33,55 @@
     "title": "Plant Pathology and Disease Management",
     "organization": "Bhumi Publishing",
     "language": "en",
-    "crops": ["tomato", "mulberry"],
+    "crops": ["mulberry", "tomato", "cucumber", "grape", "rice", "wheat", "potato", "cotton", "mango", "apple", "orange", "cruciferous vegetables"],
+    "reviewedHash": "570c5136b044bc96d25fc958aed41ad2316355b5d7d7053ed68d183bdecc6d06",
+    "advisoryPages": {
+      "27": ["mulberry"], "28": ["mulberry"], "29": ["mulberry"],
+      "33": ["tomato", "cucumber"], "34": ["tomato", "cucumber", "grape"],
+      "35": ["tomato", "cucumber"], "36": [], "37": [],
+      "46": [], "47": [], "48": [], "49": ["rice", "wheat", "potato"],
+      "50": [], "51": [], "52": [], "53": [], "54": [], "55": [],
+      "57": [], "58": [], "59": ["tomato", "potato"],
+      "60": ["wheat", "cotton", "grape", "mango"], "61": ["mango", "apple"],
+      "62": ["apple", "cotton", "orange"], "63": ["cotton", "rice"],
+      "64": ["cruciferous vegetables"], "65": [], "66": [],
+      "78": [], "79": [], "80": [], "81": [], "82": [], "83": [],
+      "84": [], "85": [], "86": [], "87": [],
+      "102": ["tomato"], "103": ["tomato"], "104": ["tomato"]
+    },
     "topics": ["plant-pathology", "disease-management", "integrated-pest-management"],
     "file": "Plant-Pathology-and-Disease-Management.pdf"
+  },
+  {
+    "sourceId": "icar-kharif-2025-maharashtra",
+    "title": "Kharif Agro-Advisories for Farmers 2025 — Maharashtra",
+    "organization": "ICAR",
+    "url": "https://icar.gov.in/sites/default/files/Circulars/ICAR%20En-Kharif%20Agro-Advisories%20for%20Farmers%202025.pdf",
+    "language": "en",
+    "file": "icar-kharif-2025-maharashtra.json"
+  },
+  {
+    "sourceId": "crida-raigad-contingency",
+    "title": "Agriculture Contingency Plan for District Raigad",
+    "organization": "ICAR-CRIDA",
+    "url": "https://www.icar-crida.res.in/CP/Maharastra/BSKKV%2C%20Dapoli/MH23-Raigarh%2004.10.2011.pdf",
+    "language": "en",
+    "file": "crida-raigad-contingency.json"
+  },
+  {
+    "sourceId": "kvk-nashik-onion-trial",
+    "title": "Annual Progress Report 2014–15 — Rabi onion irrigation trial",
+    "organization": "KVK Nashik",
+    "url": "https://www.kvknashik.org/download/APR%202014-15%20KVK%20Nashik.pdf",
+    "language": "en",
+    "file": "kvk-nashik-onion-trial.json"
+  },
+  {
+    "sourceId": "goi-soil-health-card",
+    "title": "Soil Health Card Scheme — Frequently Asked Questions",
+    "organization": "Department of Agriculture and Cooperation, Government of India",
+    "url": "https://soilhealth.dac.gov.in/files/FAQ_Final_English.pdf",
+    "language": "en",
+    "file": "goi-soil-health-card.json"
   }
 ]

@@ -49,9 +49,11 @@ Read or update the authenticated farmer's name, district, preferred language, an
 
 ### `POST /api/v1/advisories`
 
-Requires a bearer token. The `language` field is optional and defaults to `en`. The server uses the same multilingual embedding model as the ingestion utility, then retrieves up to the configured `RAG_TOP_K` chunks from the configured Atlas Vector Search index. Crop context is also used as a retrieval filter when provided; growth stage, season, and district are passed to answer generation as context.
+Requires a bearer token. The `language` field is optional and defaults to `en`. The server embeds the question with the supplied crop and growth stage using the ingestion model. Atlas filters by crop where provided. Soil test and Soil Health Card queries use the soil-testing topic across crops. The service excludes ineligible PDF pages, checks seasonal and district restrictions against supplied context, and selects up to `RAG_TOP_K` passages. It reserves drought contingency summaries for related questions.
 
-The route returns an abstention with no citations and `needsMoreContext: true` when no retrieved chunk meets the configured relevance threshold. Generated citations are restricted to retrieved chunk IDs. The confidence score is the mean Atlas similarity of cited passages and is a retrieval signal, not a calibrated probability.
+If no passage meets the configured relevance threshold, the server skips generation. If Gemini returns no citations or any unknown chunk ID, the server withholds its answer. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
+
+For both advisory and disease responses, `summary: true` identifies a paraphrase in `excerpt` and `url` links to the original PDF page. Otherwise the excerpt contains source text with normalized formatting. Locally supplied sources may omit the URL.
 
 Request:
 
@@ -78,7 +80,7 @@ Response (`200 OK`):
   "confidence": {
     "score": 0.82,
     "level": "high",
-    "basis": "Mean Atlas similarity of the cited passages; this is a retrieval signal, not a calibrated probability."
+    "basis": "Average similarity of the cited passages. This measures retrieval relevance, not the chance the advice is correct."
   },
   "whyThisAdvice": "...",
   "citations": [
@@ -86,9 +88,10 @@ Response (`200 OK`):
       "sourceId": "source-id",
       "title": "Document title",
       "organization": "ICAR",
-      "url": "https://example.org/document",
+      "url": "https://example.org/document.pdf#page=12",
       "page": 12,
-      "excerpt": "Relevant supporting passage"
+      "excerpt": "Summary of the supporting passage",
+      "summary": true
     }
   ],
   "needsMoreContext": false
@@ -174,10 +177,19 @@ Example detected response (`200 OK`):
     "confidence": {
       "score": 0.82,
       "level": "high",
-      "basis": "Mean Atlas similarity of the cited passages; this is a retrieval signal, not a calibrated probability."
+      "basis": "Average similarity of the cited passages. This measures retrieval relevance, not the chance the advice is correct."
     },
     "whyThisAdvice": "...",
-    "citations": [],
+    "citations": [
+      {
+        "sourceId": "source-id",
+        "title": "Disease guide",
+        "organization": "Agricultural university",
+        "page": 28,
+        "excerpt": "Relevant supporting passage",
+        "summary": false
+      }
+    ],
     "needsMoreContext": false
   }
 }

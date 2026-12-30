@@ -6,5 +6,6 @@ public record AdvisoryCitation(
         String organization,
         String url,
         Integer page,
-        String excerpt) {
+        String excerpt,
+        boolean summary) {
 }
