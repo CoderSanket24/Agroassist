@@ -18,16 +18,28 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and set a local PostgreSQL password. To use advisories, configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY`. To use weather forecasts, configure `OPENWEATHER_API_KEY`.
+1. Copy `.env.example` to `.env` in the repository root. Set `POSTGRES_PASSWORD`, `DATABASE_URL` and a random `JWT_SECRET` of at least 32 bytes. For advisories, set `MONGODB_ATLAS_URI` and `GROQ_API_KEY` or `GEMINI_API_KEY`. For weather forecasts, set `OPENWEATHER_API_KEY`.
 2. Start PostgreSQL with `docker compose up -d postgres`.
-3. Run the Spring Boot application from `agroassist/` with Java 21 and the Maven wrapper. Spring reads settings from environment variables; set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `JWT_SECRET` in the process environment when running it outside Docker. Configure `MONGODB_ATLAS_URI` and `GEMINI_API_KEY` for advisories, and `OPENWEATHER_API_KEY` for forecasts.
+3. From `agroassist/`, run `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux with Java 21 or later. The application launcher loads the root `.env` as Java properties. Use unquoted `KEY=value` lines. Shell variables take precedence. Restart Spring Boot after changes.
 4. Run the FastAPI vision service using [`agroassist-vision-service/README.md`](agroassist-vision-service/README.md). Its two YOLO model weights must be present locally; they are intentionally excluded from Git.
 
 See the [mobile setup and English MVP checks](mobile/README.md) to install the Android development build and exercise the farmer workflows.
 
+## Choosing an advisory provider
+
+Ask and disease guidance share the same Spring Boot settings. Keep API keys on the server. Switching providers requires no mobile rebuild or document re-ingestion.
+
+| Setting | Behaviour |
+| --- | --- |
+| `LLM_PROVIDER=auto` (default) | Use Groq with `openai/gpt-oss-120b` if a Groq key is present, otherwise use Gemini. |
+| `LLM_PROVIDER=groq` | Require the Groq key. Set `LLM_GEMINI_FALLBACK=false` as well to use Groq exclusively. |
+| `LLM_PROVIDER=gemini` | Use only Gemini and require the Gemini key. |
+
+With `LLM_GEMINI_FALLBACK=true` (default) and a Gemini key, the backend can send the same question, context and retrieved passages to Gemini once after a Groq connection failure, timeout, HTTP 408, 429 or 5xx. Disable fallback if those inputs must stay with Groq. Missing evidence, invalid credentials, refusals and invalid citations do not trigger fallback. Each provider has its own quota.
+
 ## Agricultural knowledge ingestion
 
-The [knowledge base](knowledge-base/README.md) includes English summaries linked to pages in four agricultural publications and reviewed page maps for two locally supplied disease PDFs. The ingestion utility supports those summaries, PDF, Markdown and text sources. Existing installations can refresh PDF tags without replacing vectors. The Spring Boot advisory endpoint uses the same embedding model as ingestion, checks crop, season and district context, and asks Gemini for a cited answer.
+The [knowledge base](knowledge-base/README.md) includes English summaries linked to pages in four agricultural publications and reviewed page maps for two locally supplied disease PDFs. The ingestion utility supports those summaries, PDF, Markdown and text sources. Existing installations can refresh PDF tags without replacing vectors. The Spring Boot advisory endpoint uses the same embedding model as ingestion, checks crop, season and district context, and asks the selected model for a cited answer.
 
 ## English reliability evaluation
 
@@ -37,6 +49,4 @@ The [comparison guide](evaluation/README.md) explains how to run the ten English
 
 The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, a protected RAG advisory endpoint, a protected disease-detection endpoint, a protected weather forecast endpoint, and a protected dashboard endpoint. Successful advisory, disease, and weather calls are recorded as compact per-farmer activity summaries for the dashboard; image bytes, coordinates, original questions, and generated answers are not retained in this activity log. The disease flow forwards leaf images to FastAPI YOLO, then requests cited English management guidance from RAG when prediction confidence is sufficient. Weather forecasts use OpenWeatherMap and return English weather-based farming tips. The React Native app in [`mobile/`](mobile/) includes account registration/sign-in, secure token storage, the home dashboard, the English RAG advisory screen with citations and spoken answers, a weather screen with forecast-based farming tips, a disease screen with leaf photo screening and cited advice, and profile editing; on-device English voice input is available.
 
-The advisory route is `POST /api/v1/advisories`. It accepts a text question in English, Hindi, or Marathi, and optional crop, growth-stage, season, and district context. The response contains retrieved-source citations, an Atlas retrieval confidence signal, a `whyThisAdvice` explanation, and `needsMoreContext` when evidence is insufficient. Configure the Atlas Vector Search index and ingest approved documents before using it; set `MONGODB_ATLAS_URI` and `GEMINI_API_KEY` in the local environment.
-
-For local runs, copy `.env.example` to `.env` for Docker Compose and set `JWT_SECRET` (at least 32 bytes) and the database variables in the environment used to start Spring Boot. Use a fresh local database for this rebuild; production schema changes will be managed through explicit migrations before deployment.
+The advisory route is `POST /api/v1/advisories`. It accepts a text question in English, Hindi, or Marathi, and optional crop, growth-stage, season, and district context. The response contains retrieved-source citations, an Atlas retrieval confidence signal, a `whyThisAdvice` explanation, and `needsMoreContext` when evidence is insufficient. Configure the Atlas Vector Search index and ingest approved documents before using it.

@@ -124,6 +124,7 @@ def display(value):
 
 
 def markdown(report, settings, cases, reviews):
+    provider = {"groq": "Groq", "gemini": "Gemini"}[settings.get("provider", "gemini")]
     labels = {
         "expected_outcome": "Expected outcome",
         "correct_when_answerable": "Correct on answerable questions",
@@ -141,17 +142,17 @@ def markdown(report, settings, cases, reviews):
              f"Embedding `{settings['embedding']}` · top {settings['topK']} · threshold {settings['minimumScore']}", "",
              f"**{report['paired']} of {report['planned']} questions** have two reviewed responses. "
              "Only these pairs contribute to the quality metrics.", "",
-             "| Measure | Gemini alone | Gemini with RAG |", "| --- | ---: | ---: |"]
+             f"| Measure | {provider} alone | {provider} with RAG |", "| --- | ---: | ---: |"]
     for key, name in labels.items():
         values = [display(report["metrics"][mode][key]) for mode in MODES]
         lines.append(f"| {name} | {values[0]} | {values[1]} |")
     outcomes = report["outcomes"]
-    lines += ["", "| Both met the target | Gemini alone only | RAG only | Neither |",
+    lines += ["", "| Both met the target | Baseline only | RAG only | Neither |",
               "| ---: | ---: | ---: | ---: |",
               f"| {outcomes['both']} | {outcomes['llm_only']} | {outcomes['rag_only']} | {outcomes['neither']} |", "",
               "RAG cited the expected page on " + display(report["rag_expected_page"]) +
               " of the answerable pairs. Page matches alone cannot establish accuracy.", "",
-              "| Question | Gemini alone | Gemini with RAG |", "| --- | --- | --- |"]
+              f"| Question | {provider} alone | {provider} with RAG |", "| --- | --- | --- |"]
     for case in cases:
         cid = case["id"]
         cells = []
@@ -166,7 +167,7 @@ def markdown(report, settings, cases, reviews):
     for case in cases:
         cid = case["id"]
         lines += [f"### {case['question']}", "", f"Reference — {case['reference']}", ""]
-        for mode, label in (("llm", "Gemini alone"), ("rag", "Gemini with RAG")):
+        for mode, label in (("llm", f"{provider} alone"), ("rag", f"{provider} with RAG")):
             if report["statuses"][cid][mode] == "reviewed":
                 row = reviews[cid + "." + mode]
                 lines.append(f"- **{label}** — {row['notes']}")

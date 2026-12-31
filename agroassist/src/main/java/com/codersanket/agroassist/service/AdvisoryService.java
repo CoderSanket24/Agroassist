@@ -24,15 +24,15 @@ public class AdvisoryService {
     private static final String NO_MATCH_BASIS = "No verified citations were available to score.";
 
     private final AdvisorySearch vectorSearchService;
-    private final GeminiAnswerClient geminiAnswerClient;
+    private final AdvisoryAnswerClient answerClient;
     private final double minimumScore;
 
     public AdvisoryService(
             AdvisorySearch vectorSearchService,
-            GeminiAnswerClient geminiAnswerClient,
+            AdvisoryAnswerClient answerClient,
             @Value("${services.rag.minimum-score}") double minimumScore) {
         this.vectorSearchService = vectorSearchService;
-        this.geminiAnswerClient = geminiAnswerClient;
+        this.answerClient = answerClient;
         this.minimumScore = minimumScore;
     }
 
@@ -48,7 +48,7 @@ public class AdvisoryService {
             return noEvidenceResponse(language);
         }
 
-        GeminiAnswerClient.GeneratedAdvisory generated = geminiAnswerClient.generate(
+        AdvisoryAnswerClient.GeneratedAdvisory generated = answerClient.generate(
                 request.question(), language, toContextMap(context), relevant);
         Set<String> retrievedIds = relevant.stream().map(RetrievedChunk::chunkId).collect(Collectors.toSet());
         Set<String> citedIds = Set.copyOf(generated.citedChunkIds());

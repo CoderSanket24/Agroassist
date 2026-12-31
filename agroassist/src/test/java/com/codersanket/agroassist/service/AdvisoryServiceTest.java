@@ -19,10 +19,10 @@ class AdvisoryServiceTest {
     @Test
     void abstainsWhenAllRetrievedChunksAreBelowThreshold() {
         AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
-        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        AdvisoryAnswerClient client = mock(AdvisoryAnswerClient.class);
         when(vectorSearch.search(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(List.of(chunk("chunk-1", 0.44)));
-        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+        AdvisoryService service = new AdvisoryService(vectorSearch, client, 0.45);
 
         AdvisoryResponse response = service.answer(new AdvisoryRequest(
                 "leaf spots", "mr", new AdvisoryContext("tomato", "flowering", "kharif", "Nashik")));
@@ -31,7 +31,7 @@ class AdvisoryServiceTest {
         assertTrue(response.needsMoreContext());
         assertTrue(response.citations().isEmpty());
         assertEquals(0.0, response.confidence().score());
-        verify(gemini, never()).generate(org.mockito.ArgumentMatchers.anyString(),
+        verify(client, never()).generate(org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.anyList());
     }
@@ -39,16 +39,16 @@ class AdvisoryServiceTest {
     @Test
     void returnsOnlyRetrievedCitationsAndRetrievalConfidence() {
         AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
-        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        AdvisoryAnswerClient client = mock(AdvisoryAnswerClient.class);
         RetrievedChunk retrieved = chunk("chunk-1", 0.82);
         when(vectorSearch.search(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(retrieved));
-        when(gemini.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
+        when(client.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
                 org.mockito.ArgumentMatchers.eq("en"), org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.eq(List.of(retrieved))))
-                .thenReturn(new GeminiAnswerClient.GeneratedAdvisory(
+                .thenReturn(new AdvisoryAnswerClient.GeneratedAdvisory(
                         "Inspect the lower leaves.", "The cited guide describes these symptoms.",
                         List.of("chunk-1"), false));
-        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+        AdvisoryService service = new AdvisoryService(vectorSearch, client, 0.45);
 
         AdvisoryResponse response = service.answer(new AdvisoryRequest(
                 "leaf spots", "en", new AdvisoryContext("tomato", "flowering", null, null)));
@@ -67,15 +67,15 @@ class AdvisoryServiceTest {
     @Test
     void replacesModelAnswerWhenItCitesUnknownChunks() {
         AtlasVectorSearchService vectorSearch = mock(AtlasVectorSearchService.class);
-        GeminiAnswerClient gemini = mock(GeminiAnswerClient.class);
+        AdvisoryAnswerClient client = mock(AdvisoryAnswerClient.class);
         RetrievedChunk retrieved = chunk("chunk-1", 0.82);
         when(vectorSearch.search(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(retrieved));
-        when(gemini.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
+        when(client.generate(org.mockito.ArgumentMatchers.eq("leaf spots"),
                 org.mockito.ArgumentMatchers.eq("en"), org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.eq(List.of(retrieved))))
-                .thenReturn(new GeminiAnswerClient.GeneratedAdvisory(
+                .thenReturn(new AdvisoryAnswerClient.GeneratedAdvisory(
                         "Use treatment X.", "Unverified source.", List.of("chunk-1", "invented-id"), false));
-        AdvisoryService service = new AdvisoryService(vectorSearch, gemini, 0.45);
+        AdvisoryService service = new AdvisoryService(vectorSearch, client, 0.45);
 
         AdvisoryResponse response = service.answer(new AdvisoryRequest("leaf spots", null, null));
 

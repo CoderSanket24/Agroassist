@@ -66,7 +66,7 @@ $sources = @(
 
 ## Checking English retrieval
 
-The [16 cases](../agroassist/src/test/resources/english-retrieval.csv) exercise the live Atlas index with all six sources. Thirteen check for the expected publication and page in the top five results. Three check for empty results when crop, season or district excludes the available sources. The test reads Atlas without calling Gemini or recording farmer activity. It measures retrieval only, so it cannot establish answer accuracy.
+The [16 cases](../agroassist/src/test/resources/english-retrieval.csv) exercise the live Atlas index with all six sources. Thirteen check for the expected publication and page in the top five results. Three check for empty results when crop, season or district excludes the available sources. The test reads Atlas without calling a generation provider or recording farmer activity. It measures retrieval only, so it cannot establish answer accuracy.
 
 Run once the index has caught up and the Spring application has cached the embedding model. Export `MONGODB_ATLAS_URI` in the shell. This standalone test reads process variables directly. Set `MONGODB_DATABASE`, `MONGODB_COLLECTION`, `MONGODB_VECTOR_INDEX` or `RAG_MODEL_CACHE_DIR` if using custom settings. The cache defaults to `agroassist/.cache/agroassist-embedding-model` and must contain one `model.onnx` and one `tokenizer.json`.
 

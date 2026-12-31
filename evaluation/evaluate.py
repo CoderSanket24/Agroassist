@@ -17,6 +17,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SPRING = ROOT / "agroassist"
 RUNS = HERE / "runs"
+PROVIDERS = {
+    "groq": ("openai/gpt-oss-120b", "https://api.groq.com/openai/v1"),
+    "gemini": ("gemini-3.6-flash", "https://generativelanguage.googleapis.com/v1beta/models"),
+}
 
 
 def load(path):
@@ -55,22 +59,34 @@ def validate_cases(cases):
 
 
 def settings(env):
+    provider = env.get("LLM_PROVIDER", "auto").lower()
+    if provider == "auto":
+        provider = "groq" if env.get("GROQ_API_KEY") else "gemini"
+    if provider not in PROVIDERS:
+        raise ValueError("Choose groq, gemini or auto")
+    prefix = provider.upper()
+    default_model, endpoint = PROVIDERS[provider]
+    if env.get(prefix + "_API_BASE_URL", endpoint).rstrip("/") != endpoint:
+        raise ValueError(f"Comparison only supports the official {provider} endpoint")
     result = {
-        "model": env.get("GEMINI_MODEL", "gemini-3.6-flash"),
+        "provider": provider,
+        "model": env.get(prefix + "_MODEL", default_model),
         "topK": int(env.get("RAG_TOP_K", "5")),
         "dimensions": int(env.get("RAG_VECTOR_DIMENSIONS", "384")),
         "minimumScore": float(env.get("RAG_MINIMUM_RELEVANCE_SCORE", "0.45")),
         "embedding": env.get("RAG_EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"),
         "retrieval": "local cosine over 16 public summaries",
     }
-    if not re.fullmatch(r"[a-zA-Z0-9_.-]+", result["model"]) or not 0 <= result["minimumScore"] <= 1:
+    model_pattern = r"[\w.-]+/[\w.-]+" if provider == "groq" else r"[\w.-]+"
+    if not re.fullmatch(model_pattern, result["model"]) or not 0 <= result["minimumScore"] <= 1:
         raise ValueError("Check model name and relevance threshold")
     if result["dimensions"] != 384 or not 1 <= result["topK"] <= 500:
         raise ValueError("Check vector dimensions and top K")
     # Prevent accidental mixing after changing the benchmark, prompts or local knowledge files.
     files = [ROOT / "knowledge-base/sources.json", HERE / "cases.json"]
     files.extend(sorted((ROOT / "knowledge-base/documents").glob("*.json")))
-    for tree, names in [("main", ["AdvisoryService", "AtlasVectorSearchService", "GeminiAnswerClient"]),
+    for tree, names in [("main", ["AdvisoryService", "AtlasVectorSearchService", "AdvisoryAnswerClient",
+                                  "AdvisoryModelConfig", provider.title() + "AnswerClient"]),
                         ("test", ["AdvisoryComparisonIT", "PublicSummarySearch", "CachedModel"])]:
         directory = SPRING / "src" / tree / "java/com/codersanket/agroassist/service"
         files.extend(directory / (name + ".java") for name in names)
@@ -91,23 +107,30 @@ def prepare(folder, cases, config):
     save(folder / "settings.json", {**config, "startedAt": datetime.now(timezone.utc).isoformat()})
 
 
-def run(folder, limit):
+def run(folder, limit, provider=None):
     from dotenv import dotenv_values
 
-    values = {k: v for k, v in dotenv_values(ROOT / ".env").items() if v and k.startswith(("RAG_", "GEMINI_"))}
+    values = {k: v for k, v in dotenv_values(ROOT / ".env").items()
+              if v and k.startswith(("RAG_", "GEMINI_", "GROQ_", "LLM_PROVIDER"))}
     env = {**values, **{k: v for k, v in os.environ.items() if not k.startswith("MONGODB_")},
            "AGROASSIST_EVAL_RUN": folder.name}
-    if not env.get("GEMINI_API_KEY"):
-        raise ValueError("Missing GEMINI_API_KEY")
-    endpoint = "https://generativelanguage.googleapis.com/v1beta/models"
-    if env.get("GEMINI_API_BASE_URL", endpoint).rstrip("/") != endpoint:
-        raise ValueError("Comparison supports the Google Gemini endpoint only")
+    if provider:
+        env["LLM_PROVIDER"] = provider
+    elif (folder / "settings.json").is_file():
+        env["LLM_PROVIDER"] = load(folder / "settings.json").get("provider", "gemini")
+    config = settings(env)
+    key = config["provider"].upper() + "_API_KEY"
+    if not env.get(key):
+        raise ValueError(f"Missing {key}")
+    for other in PROVIDERS:
+        if other != config["provider"]:
+            env.pop(other.upper() + "_API_KEY", None)
     cases = load(HERE / "cases.json")
     validate_cases(cases)
     if limit is not None and not 1 <= limit <= len(cases):
         raise ValueError("Limit must be between 1 and the case count")
     cases = cases[:limit]
-    prepare(folder, cases, settings(env))
+    prepare(folder, cases, config)
     previous = read_results(folder, cases)
     if len(previous) == 2 * len(cases) and all("answer" in r for r in previous.values()):
         review(folder)
@@ -174,8 +197,9 @@ def report(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
-    collect = actions.add_parser("run", help="Compare Gemini and the advisory service using only public summaries")
+    collect = actions.add_parser("run", help="Compare a single provider with and without public summaries")
     collect.add_argument("name")
+    collect.add_argument("--provider", choices=PROVIDERS, help="Pin the provider for both modes")
     collect.add_argument("--limit", type=int, help="Use just the first N cases")
     actions.add_parser("review", help="Prepare the offline review worksheet").add_argument("name")
     actions.add_parser("report", help="Score matched reviewed cases offline").add_argument("name")
@@ -184,7 +208,7 @@ def main():
         parser.error("Use letters, digits, hyphens and underscores in a run name")
     folder = RUNS / args.name
     if args.action == "run":
-        run(folder, args.limit)
+        run(folder, args.limit, args.provider)
     elif args.action == "review":
         review(folder)
     else:
