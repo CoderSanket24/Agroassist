@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   StatusBar,
@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import * as SecureStore from 'expo-secure-store';
+import { createAdvisoryHistory } from './src/advisory/history.mjs';
 import AuthScreen from './src/screens/AuthScreen';
 import AdvisoryScreen from './src/screens/AdvisoryScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
@@ -31,6 +33,8 @@ function AppContent() {
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState('home');
   const [sessionError, setSessionError] = useState('');
+  const farmerId = session?.farmerId;
+  const history = useMemo(() => farmerId ? createAdvisoryHistory(SecureStore, farmerId) : null, [farmerId]);
 
   useEffect(() => {
     let active = true;
@@ -94,7 +98,7 @@ function AppContent() {
         {tab === 'home' ? (
           <DashboardScreen token={session.accessToken} fallbackName={session.name} onOpenProfile={() => setTab('profile')} />
         ) : tab === 'advisory' ? (
-          <AdvisoryScreen token={session.accessToken} />
+          <AdvisoryScreen key={farmerId} token={session.accessToken} history={history} />
         ) : tab === 'weather' ? (
           <WeatherScreen token={session.accessToken} />
         ) : tab === 'disease' ? (

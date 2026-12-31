@@ -19,11 +19,12 @@ The backend and mobile app use plain HTTP for local development. Keep the API bo
 
 ## English MVP checks
 
-Run `npm test` for the voice helper tests. For the following device checks, configure the [backend services](../README.md#local-setup) and [index the agricultural documents](../knowledge-base/README.md).
+Run `npm test` for the voice and Ask history tests. For the following device checks, configure the [backend services](../README.md#local-setup) and [index the agricultural documents](../knowledge-base/README.md).
 
 - Register a test farmer, update the name and district in **Profile**, then verify both on **Home**. Sign out and sign back in. Check that the phone number is correct.
 - In **Ask**, deny microphone access once and verify that typing still works. Grant access, dictate a question, review the text, and add a crop. For a source that covers rice brown spot, try “What are the symptoms of brown spot disease in rice?”
 - Submit the question. Check the answer, retrieval score, explanation and citations. Try **Read aloud**, **Stop**, then replay to the end. Check that a question without supporting sources shows an evidence warning.
+- Switch tabs and return to **Ask**, then reload the app. Open **Recent questions** and verify the saved date, question, explanation, sources and speech. **Use question** restores the question and context for editing without submitting it. Try another account, then return and use **Clear** to remove the saved history for this account.
 - In **Weather**, test manual coordinates (for example, Pune at 18.52, 73.85) and current location. Verify the forecast and tips.
 - In **Detect**, select a supported crop and a clear leaf photo. Check the screening result and its confidence separately from any cited advice. Repeat with the camera on a phone.
 - Return to **Home** and check the counts and recent activity. Sign in with another farmer account to check that the histories stay separate.
