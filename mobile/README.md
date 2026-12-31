@@ -1,6 +1,6 @@
 # Agroassist mobile app
 
-The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, an English RAG advisory screen with citations and spoken answers, on-device English voice input, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture.
+The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, a multilingual RAG advisory screen with citations and spoken answers, on-device voice input, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture.
 
 ## Run locally
 
@@ -11,11 +11,18 @@ The farmer client is an Expo React Native app. It includes registration/sign-in,
 5. Run `npm ci`. If you have a development APK, install it on your phone. To build a new APK without Android Studio, run `npx eas-cli@latest build --platform android --profile development` and install the resulting APK. For a local Android Studio build, run `npm run android`.
 6. Run `npm start` and open Agroassist on the phone. Scan the development server QR code if needed. Restart the server after changing the API address.
 
-Android voice input needs Android 13 or newer and an on-device English recognizer. If prompted, download the English model in **Ask** and try **Speak** again after installation. Typed questions work without speech recognition. Audio stays on the device. Only the reviewed text and optional farm context are submitted.
+Android voice input needs Android 13 or newer and an on-device recognizer for the selected language. If prompted, download the selected language pack in **Ask** and try **Speak** again after installation. Typed questions work without speech recognition. Audio stays on the device. Only the reviewed text and optional farm context are submitted.
 
 If microphone access was denied, use **Open app settings → Permissions → Microphone** and allow access while the app is in use. If Microphone is missing from the permission list, install a new development APK built with the current `app.json`. Restarting the JavaScript server alone cannot add a native permission. For local builds with an existing generated Android folder, run `npx expo prebuild --platform android` before rebuilding.
 
 The backend and mobile app use plain HTTP for local development. Keep the API bound to a trusted local network. For a deployed build, use HTTPS and a release-specific configuration.
+
+## Language checks
+
+1. On the updated backend, register in a language of your choice or change **Profile → Language → Save changes**. Reopen the app and sign in again to check persistence. Older saved sessions initially open in English.
+2. In **Ask**, select **मराठी**, enter `खरीप भाताची nursery कधी पेरावी?` and set crop `भात`, season `खरीप`, district `रायगड`. Check the language of the answer and explanation and the original ICAR citation. Select **हिन्दी** and repeat with `धान की नर्सरी कब बोनी चाहिए?`. A language change here affects new questions and voice input. It leaves the saved profile unchanged.
+3. Try **Speak**, check the transcript before submitting and play the answer with **Read aloud**. Open a Marathi answer from recent questions while Hindi is selected. Playback should use Marathi. On Android, install the corresponding offline recognition pack and a matching TTS voice if available. Some phones lack regional voices or offline recognition. Audio input stays on the device. The phone's TTS engine controls playback and its own network use.
+4. Check the translated crop picker and disease guidance. Crop IDs sent to the vision model stay unchanged. Source titles, excerpts, some provider descriptions, disease names and technical errors can remain in English.
 
 ## English MVP checks
 
@@ -38,4 +45,4 @@ Run `npm test` for the voice and Ask history tests. For the following device che
 - `GET /api/v1/weather/forecast`
 - `POST /api/v1/disease/detections`
 
-Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable. The advisory screen sends English questions and optional crop, growth-stage, season, and district context, then displays retrieval confidence, the explanation, and citations. Expo Speech reads the answer aloud on the device. The weather screen requests a local forecast with foreground location permission or manually entered coordinates and sends optional crop and growth-stage context to personalize farming tips. The disease screen accepts JPEG, PNG, or WebP photos up to 10 MB, requires one of the crops supported by the backend, and displays the screening result separately from any source-backed management advice.
+Bearer tokens are stored with Expo SecureStore. The dashboard only displays counts and activity returned by the API; it does not substitute sample values when the API is unavailable. The advisory screen sends the original question and selected language and optional crop, growth-stage, season, and district context, then displays retrieval confidence, the explanation, and citations. Expo Speech reads the answer aloud on the device. The weather screen requests a local forecast with foreground location permission or manually entered coordinates and sends optional crop and growth-stage context to personalize farming tips. The disease screen accepts JPEG, PNG, or WebP photos up to 10 MB, requires one of the crops supported by the backend, and displays the screening result separately from any source-backed management advice.

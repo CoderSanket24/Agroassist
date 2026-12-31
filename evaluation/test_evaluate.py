@@ -6,11 +6,21 @@ import types
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from evaluate import HERE, load, prepare, report, review, run, save, settings, validate_cases
+from evaluate import HERE, load, prepare, report, review, run, save, settings, validate_cases, variant_cases
 from scoring import MODES, markdown, rate, summarize, worksheet
 
 
 class EvaluationTest(unittest.TestCase):
+    def test_variants_share_reference_pages_and_use_selected_language(self):
+        for variant in ("hi", "mr", "mixed", "roman"):
+            rows = variant_cases(variant)
+            validate_cases(rows)
+            for row, original in zip(rows, variant_cases("en"), strict=True):
+                for field in ("id", "source", "page", "answerable", "reference"):
+                    self.assertEqual(row[field], original[field])
+                self.assertEqual(row["language"], "hi" if variant == "hi" else "mr")
+                self.assertNotEqual(row["question"], original["question"])
+
     def setUp(self):
         cases = load(HERE / "cases.json")
         self.cases = [cases[0], cases[-1]]

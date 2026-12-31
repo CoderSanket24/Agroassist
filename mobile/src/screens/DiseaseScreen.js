@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language';
 import React, { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -28,6 +29,7 @@ const CONTEXT_FIELDS = [
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
 
 export default function DiseaseScreen({ token }) {
+  const { language, t } = useLanguage();
   const [image, setImage] = useState(null);
   const [crop, setCrop] = useState('');
   const [context, setContext] = useState({ growthStage: '', season: '', district: '' });
@@ -101,6 +103,7 @@ export default function DiseaseScreen({ token }) {
     const formData = new FormData();
     formData.append('image', { uri: image.uri, name: image.name, type: image.type });
     formData.append('crop', crop);
+    formData.append('language', language);
     Object.entries(context).forEach(([key, value]) => {
       if (value.trim()) formData.append(key, value.trim());
     });
@@ -135,28 +138,28 @@ export default function DiseaseScreen({ token }) {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.eyebrow}>LEAF IMAGE SCREENING</Text>
-      <Text style={styles.heading}>Check a crop</Text>
-      <Text style={styles.subtitle}>Share a clear leaf photo to screen for common crop diseases and find source-supported guidance.</Text>
+      <Text style={styles.eyebrow}>{t('LEAF IMAGE SCREENING')}</Text>
+      <Text style={styles.heading}>{t('Check a crop')}</Text>
+      <Text style={styles.subtitle}>{t('Share a clear leaf photo to screen for common crop diseases and find source-supported guidance.')}</Text>
 
       <View style={styles.formCard}>
-        <Text style={styles.label}>1. Add a leaf photo</Text>
+        <Text style={styles.label}>{t('1. Add a leaf photo')}</Text>
         {image ? (
           <View style={styles.previewCard}>
-            <Image source={{ uri: image.uri }} style={styles.preview} resizeMode="cover" accessibilityLabel="Selected crop leaf photo" />
+            <Image source={{ uri: image.uri }} style={styles.preview} resizeMode="cover" accessibilityLabel={t('Selected crop leaf photo')} />
             <View style={styles.previewDetails}>
-              <Text style={styles.previewTitle}>Photo ready</Text>
+              <Text style={styles.previewTitle}>{t('Photo ready')}</Text>
               <Text style={styles.previewMeta}>{image.name}{image.fileSize ? ' · ' + formatFileSize(image.fileSize) : ''}</Text>
               <TouchableOpacity accessibilityRole="button" onPress={() => { setImage(null); setResult(null); }}>
-                <Text style={styles.removePhoto}>Remove photo</Text>
+                <Text style={styles.removePhoto}>{t('Remove photo')}</Text>
               </TouchableOpacity>
             </View>
           </View>
         ) : (
           <View style={styles.photoPlaceholder}>
             <Text style={styles.photoGlyph}>❀</Text>
-            <Text style={styles.photoTitle}>Photograph one affected leaf</Text>
-            <Text style={styles.photoHint}>Use good light and keep the leaf in focus. Maximum image size: 10 MB.</Text>
+            <Text style={styles.photoTitle}>{t('Photograph one affected leaf')}</Text>
+            <Text style={styles.photoHint}>{t('Use good light and keep the leaf in focus. Maximum image size: 10 MB.')}</Text>
           </View>
         )}
         <View style={styles.photoActions}>
@@ -166,7 +169,7 @@ export default function DiseaseScreen({ token }) {
             onPress={() => chooseImage('library')}
             disabled={choosing || busy}
           >
-            <Text style={styles.secondaryButtonText}>Choose photo</Text>
+            <Text style={styles.secondaryButtonText}>{t('Choose photo')}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
@@ -174,14 +177,14 @@ export default function DiseaseScreen({ token }) {
             onPress={() => chooseImage('camera')}
             disabled={choosing || busy}
           >
-            <Text style={styles.secondaryButtonText}>Take photo</Text>
+            <Text style={styles.secondaryButtonText}>{t('Take photo')}</Text>
           </TouchableOpacity>
         </View>
         {choosing && <ActivityIndicator color={COLORS.green} style={styles.pickerSpinner} />}
 
         <View style={styles.cropSection}>
-          <Text style={styles.label}>2. Select the crop</Text>
-          <Text style={styles.fieldHint}>Choose the crop shown in the photo. This helps select the right vision model.</Text>
+          <Text style={styles.label}>{t('2. Select the crop')}</Text>
+          <Text style={styles.fieldHint}>{t('Choose the crop shown in the photo. This helps select the right vision model.')}</Text>
           <View style={styles.cropGrid}>
             {CROPS.map((option) => (
               <TouchableOpacity
@@ -191,7 +194,7 @@ export default function DiseaseScreen({ token }) {
                 style={[styles.cropChip, crop === option && styles.cropChipSelected]}
                 onPress={() => { setCrop(option); setResult(null); }}
               >
-                <Text style={[styles.cropChipText, crop === option && styles.cropChipTextSelected]}>{titleCase(option)}</Text>
+                <Text style={[styles.cropChipText, crop === option && styles.cropChipTextSelected]}>{t(titleCase(option))}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -204,8 +207,8 @@ export default function DiseaseScreen({ token }) {
           onPress={() => setShowContext((visible) => !visible)}
         >
           <View style={styles.contextCopy}>
-            <Text style={styles.contextTitle}>Add more farm context <Text style={styles.optional}>(optional)</Text></Text>
-            <Text style={styles.contextHint}>Growth stage, season, and district can help tailor management advice.</Text>
+            <Text style={styles.contextTitle}>{t('Add more farm context')}{' '}<Text style={styles.optional}>{t('(optional)')}</Text></Text>
+            <Text style={styles.contextHint}>{t('Growth stage, season, and district can help tailor management advice.')}</Text>
           </View>
           <Text style={styles.contextChevron}>{showContext ? '⌃' : '⌄'}</Text>
         </TouchableOpacity>
@@ -213,13 +216,13 @@ export default function DiseaseScreen({ token }) {
           <View style={styles.contextFields}>
             {CONTEXT_FIELDS.map((field) => (
               <View key={field.key} style={styles.contextField}>
-                <Text style={styles.fieldLabel}>{field.label}</Text>
+                <Text style={styles.fieldLabel}>{t(field.label)}</Text>
                 <TextInput
-                  accessibilityLabel={field.label}
+                  accessibilityLabel={t(field.label)}
                   value={context[field.key]}
                   onChangeText={(value) => updateContext(field.key, value)}
                   style={styles.input}
-                  placeholder={field.placeholder}
+                  placeholder={t(field.placeholder)}
                   placeholderTextColor="#93A095"
                   maxLength={field.maxLength}
                   autoCapitalize="words"
@@ -229,49 +232,57 @@ export default function DiseaseScreen({ token }) {
           </View>
         )}
 
-        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
         <TouchableOpacity
           accessibilityRole="button"
           style={[styles.analyzeButton, (!image || !crop || busy || choosing) && styles.buttonDisabled]}
           onPress={analyze}
           disabled={!image || !crop || busy || choosing}
         >
-          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.analyzeButtonText}>Screen leaf for disease  →</Text>}
+          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.analyzeButtonText}>{t('Screen leaf for disease  →')}</Text>}
         </TouchableOpacity>
       </View>
 
       {busy && (
         <View style={styles.loadingCard}>
           <ActivityIndicator color={COLORS.green} />
-          <Text style={styles.loadingTitle}>Examining the leaf</Text>
-          <Text style={styles.loadingHint}>Checking the image and looking for relevant management guidance…</Text>
+          <Text style={styles.loadingTitle}>{t('Examining the leaf')}</Text>
+          <Text style={styles.loadingHint}>{t('Checking the image and looking for relevant management guidance…')}</Text>
         </View>
       )}
       {!!result && !busy && <DetectionResult result={result} onOpenSource={openSource} />}
-      <Text style={styles.disclaimer}>This is an AI screening result, not a confirmed diagnosis. Check the plant in the field and consult a local agriculture officer before treatment.</Text>
+      <Text style={styles.disclaimer}>{t('This is an AI screening result, not a confirmed diagnosis. Check the plant in the field and consult a local agriculture officer before treatment.')}</Text>
     </ScrollView>
   );
 }
 
 function DetectionResult({ result, onOpenSource }) {
+  const { language, t } = useLanguage();
   const disease = result.disease;
   const advice = result.advice;
   const isHealthy = result.status === 'healthy';
   const notDetected = result.status === 'not_detected';
-  const statusTitle = isHealthy ? 'Healthy leaf prediction' : notDetected ? 'No disease detected' : disease ? disease.name : 'Screening result';
+  const statusTitle = isHealthy ? t('Healthy leaf prediction') : notDetected ? t('No disease detected') : disease ? disease.name : t('Screening result');
+
+  let message = result.message;
+  if (language !== 'en') {
+    if (notDetected) message = t('Retake a clear photo of one leaf in good light and try again.');
+    else if (isHealthy) message = '';
+    else message = t('The image suggests a possible disease.');
+  }
 
   return (
     <View style={styles.results}>
       <View style={[styles.detectionCard, isHealthy && styles.healthyCard, notDetected && styles.neutralCard]}>
-        <Text style={styles.resultEyebrow}>SCREENING RESULT · {titleCase(result.crop || '')}</Text>
+        <Text style={styles.resultEyebrow}>{t('SCREENING RESULT')} · {t(titleCase(result.crop || ''))}</Text>
         <Text style={styles.resultTitle}>{statusTitle}</Text>
-        {!!result.message && <Text style={styles.resultMessage}>{result.message}</Text>}
+        {!!message && <Text style={styles.resultMessage}>{message}</Text>}
         {!!disease && (
           <View style={styles.modelConfidence}>
             <View style={styles.confidenceHeader}>
               <View>
-                <Text style={styles.confidenceLabel}>IMAGE MODEL CONFIDENCE</Text>
-                <Text style={styles.confidenceDescription}>Signal from the leaf image model</Text>
+                <Text style={styles.confidenceLabel}>{t('IMAGE MODEL CONFIDENCE')}</Text>
+                <Text style={styles.confidenceDescription}>{t('Signal from the leaf image model')}</Text>
               </View>
               <Text style={styles.confidenceScore}>{Math.round((disease.confidence || 0) * 100)}%</Text>
             </View>
@@ -284,34 +295,34 @@ function DetectionResult({ result, onOpenSource }) {
 
       {!!advice && (
         <View style={styles.adviceCard}>
-          <Text style={styles.adviceEyebrow}>SOURCE-SUPPORTED GUIDANCE</Text>
+          <Text style={styles.adviceEyebrow}>{advice.sourceOnly ? t('RELATED SOURCE') : t('SOURCE-SUPPORTED GUIDANCE')}</Text>
           <Text style={styles.adviceText}>{plainText(advice.answer)}</Text>
           {!!advice.confidence && (
             <View style={styles.adviceConfidence}>
-              <Text style={styles.adviceConfidenceTitle}>Evidence retrieval: {Math.round(advice.confidence.score * 100)}% · {advice.confidence.level}</Text>
+              <Text style={styles.adviceConfidenceTitle}>{t('Evidence retrieval')} · {Math.round(advice.confidence.score * 100)}% · {t(advice.confidence.level)}</Text>
               <Text style={styles.adviceConfidenceBasis}>{advice.confidence.basis}</Text>
             </View>
           )}
           {!!advice.whyThisAdvice && (
             <View style={styles.whyCard}>
-              <Text style={styles.whyTitle}>Why this advice?</Text>
+              <Text style={styles.whyTitle}>{t('Why this advice?')}</Text>
               <Text style={styles.whyText}>{plainText(advice.whyThisAdvice)}</Text>
             </View>
           )}
-          {!!result.adviceMessage && <Text style={styles.adviceNote}>{result.adviceMessage}</Text>}
+          {!!result.adviceMessage && <Text style={styles.adviceNote}>{t(result.adviceMessage)}</Text>}
           {advice.citations && advice.citations.length > 0 && (
             <View style={styles.citations}>
-              <Text style={styles.citationsTitle}>Sources</Text>
+              <Text style={styles.citationsTitle}>{t('Sources')}</Text>
               {advice.citations.map((citation, index) => (
                 <View key={String(citation.sourceId || citation.title) + '-' + index} style={styles.citation}>
-                  <Text style={styles.citationOrganization}>{citation.organization || 'Agricultural source'}{citation.page ? ' · p. ' + citation.page : ''}</Text>
-                  <Text style={styles.citationTitle}>{citation.title || 'Untitled document'}</Text>
+                  <Text style={styles.citationOrganization}>{citation.organization || t('Agricultural source')}{citation.page ? ' · p. ' + citation.page : ''}</Text>
+                  <Text style={styles.citationTitle}>{citation.title || t('Untitled document')}</Text>
                   {!!citation.excerpt && <Text style={styles.citationExcerpt}>
-                    {citation.summary ? `Source summary · ${citation.excerpt}` : citation.excerpt}
+                    {citation.summary ? `${t('Source summary')} · ${citation.excerpt}` : citation.excerpt}
                   </Text>}
                   {!!citation.url && (
                     <TouchableOpacity accessibilityRole="link" onPress={() => onOpenSource(citation.url)}>
-                      <Text style={styles.citationLink}>View source ↗</Text>
+                      <Text style={styles.citationLink}>{t('View source ↗')}</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -323,8 +334,8 @@ function DetectionResult({ result, onOpenSource }) {
 
       {!advice && !!result.adviceMessage && (
         <View style={styles.adviceUnavailable}>
-          <Text style={styles.adviceUnavailableTitle}>{adviceStatusTitle(result.adviceStatus)}</Text>
-          <Text style={styles.adviceUnavailableText}>{result.adviceMessage}</Text>
+          <Text style={styles.adviceUnavailableTitle}>{t(adviceStatusTitle(result.adviceStatus))}</Text>
+          <Text style={styles.adviceUnavailableText}>{t(result.adviceMessage)}</Text>
         </View>
       )}
     </View>

@@ -68,7 +68,8 @@ public class DiseaseDetectionService {
             MultipartFile image,
             String growthStage,
             String season,
-            String district) {
+            String district,
+            String language) {
         String crop = normalizeCrop(requestedCrop);
         if (!SUPPORTED_CROPS.contains(crop)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -115,15 +116,15 @@ public class DiseaseDetectionService {
         String adviceMessage;
         try {
             String question = "An image screening model predicts " + prediction.name() + " in " + crop
-                    + ". In English, give concise, source-supported steps for what the farmer should inspect, "
+                    + ". Give concise, source-supported steps for what the farmer should inspect, "
                     + "what to do now, and how to reduce recurrence. Do not invent pesticide names or doses. "
                     + "If the sources do not support a safe recommendation, say so.";
             advice = advisoryService.answer(new AdvisoryRequest(
                     question,
-                    "en",
+                    language,
                     new AdvisoryContext(crop, growthStage, season, district)));
-            adviceStatus = advice.needsMoreContext() ? "insufficient_evidence" : "available";
-            adviceMessage = advice.needsMoreContext()
+            adviceStatus = advice.sourceOnly() ? "source_only" : advice.needsMoreContext() ? "insufficient_evidence" : "available";
+            adviceMessage = advice.sourceOnly() ? null : advice.needsMoreContext()
                     ? "The image result is available, but the knowledge sources did not support specific management advice."
                     : "Review the cited passages and confirm the symptoms in the field before taking action.";
         } catch (RuntimeException exception) {

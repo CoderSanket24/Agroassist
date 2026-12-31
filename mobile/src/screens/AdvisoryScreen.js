@@ -1,3 +1,5 @@
+import { LanguagePicker, useLanguage } from '../i18n/Language';
+import { languageCode } from '../i18n/messages.mjs';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,7 +17,7 @@ import {
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { apiRequest } from '../api/client';
-import { appendTranscript, createAnswerReader, DEFAULT_ENGLISH, englishLocale } from '../advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, speechLocale } from '../advisory/voice.mjs';
 import { plainText } from '../advisory/plainText.mjs';
 import RecentQuestions, { entryDetails } from '../advisory/RecentQuestions';
 
@@ -30,6 +32,8 @@ const CONTEXT_FIELDS = [
 const EMPTY_CONTEXT = { crop: '', growthStage: '', season: '', district: '' };
 
 export default function AdvisoryScreen({ token, history }) {
+  const { language, t } = useLanguage();
+  const [answerLanguage, setAnswerLanguage] = useState(language);
   const [question, setQuestion] = useState('');
   const [context, setContext] = useState(EMPTY_CONTEXT);
   const [showContext, setShowContext] = useState(false);
@@ -58,7 +62,7 @@ export default function AdvisoryScreen({ token, history }) {
   useSpeechRecognitionEvent('start', () => {
     if (!mountedRef.current) return;
     setListening(true);
-    setVoiceStatus('Listening in English… tap Stop when you are finished.');
+    setVoiceStatus('Listening… tap Stop when you are finished.');
   });
   useSpeechRecognitionEvent('end', () => {
     if (!mountedRef.current) return;
@@ -85,7 +89,7 @@ export default function AdvisoryScreen({ token, history }) {
     // Only an unavailable model (13) can be downloaded. Unsupported languages (12) cannot.
     if (event.error === 'language-not-supported' && Platform.OS === 'android' && event.code === 13) {
       setNeedsOfflineModel(true);
-      setError('The offline English speech model is not installed yet. Download it, then try again.');
+      setError('The offline speech model is not installed yet. Download it, then try again.');
       return;
     }
     setError(voiceErrorMessage(event.error));
@@ -130,11 +134,11 @@ export default function AdvisoryScreen({ token, history }) {
         return;
       }
 
-      let locale = DEFAULT_ENGLISH;
+      let locale = speechLocale(answerLanguage);
       if (Platform.OS === 'android') {
         try {
           const { installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales({});
-          locale = englishLocale(installedLocales);
+          locale = speechLocale(answerLanguage, installedLocales);
         } catch {
           // Some services support offline speech but cannot list installed languages.
         }
@@ -159,26 +163,26 @@ export default function AdvisoryScreen({ token, history }) {
     }
   }
 
-  async function downloadOfflineEnglishModel() {
+  async function downloadOfflineModel() {
     if (downloading) return;
     setDownloading(true);
     setError('');
     setVoiceStatus('Follow the Android download prompt. You can type a question while you wait.');
     try {
-      const download = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: DEFAULT_ENGLISH });
+      const download = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({ locale: speechLocale(answerLanguage) });
       if (!mountedRef.current) return;
       if (download.status === 'download_success') {
         setNeedsOfflineModel(false);
-        setVoiceStatus('English offline speech model installed. Tap Speak to try again.');
+        setVoiceStatus('Offline speech model installed. Tap Speak to try again.');
       } else if (download.status === 'download_scheduled') {
-        setVoiceStatus('English speech model download is scheduled. Try Speak again after it completes.');
+        setVoiceStatus('Speech model download is scheduled. Try Speak again after it completes.');
       } else {
         setVoiceStatus('Complete the Android model download prompt, then tap Speak again.');
       }
     } catch {
       if (!mountedRef.current) return;
       setVoiceStatus('');
-      setError('Could not download the English model. Check your connection and the offline speech settings on your device.');
+      setError('Could not download the offline model. Check your connection and the offline speech settings on your device.');
     } finally {
       if (mountedRef.current) setDownloading(false);
     }
@@ -208,11 +212,11 @@ export default function AdvisoryScreen({ token, history }) {
         method: 'POST',
         body: JSON.stringify({
           question: trimmedQuestion,
-          language: 'en',
+          language: answerLanguage,
           ...(Object.keys(farmContext).length ? { context: farmContext } : {}),
         }),
       });
-      const answer = { ...result, answer: plainText(result.answer), whyThisAdvice: plainText(result.whyThisAdvice) };
+      const answer = { ...result, language: languageCode(result.language ?? answerLanguage), answer: plainText(result.answer), whyThisAdvice: plainText(result.whyThisAdvice) };
       // Save even if the farmer switched tabs while the answer was being generated.
       history?.add(trimmedQuestion, farmContext, answer);
       if (mountedRef.current) setResponse(answer);
@@ -240,13 +244,27 @@ export default function AdvisoryScreen({ token, history }) {
     setSpeaking(true);
     reader.read(response.answer, () => setSpeaking(false), () => {
       setSpeaking(false);
-      setPlaybackError('Could not read this answer aloud. Check the English voice in your text-to-speech settings.');
-    });
+      setPlaybackError('Could not read this answer aloud. Check the selected voice in your text-to-speech settings.');
+    }, languageCode(response.language));
   }
 
   async function openSource(url) {
     if (!/^https?:\/\//i.test(url || '')) return;
     try { await Linking.openURL(url); } catch { setError('This source link could not be opened on the device.'); }
+  }
+
+  function changeLanguage(code) {
+    if (code !== answerLanguage) {
+      reader.stop();
+      setSpeaking(false);
+      setPlaybackError('');
+      setResponse(null);
+    }
+    setAnswerLanguage(code);
+    setNeedsOfflineModel(false);
+    setShowSettings(false);
+    setVoiceStatus('');
+    setError('');
   }
 
   function updateContext(key, value) {
@@ -264,6 +282,7 @@ export default function AdvisoryScreen({ token, history }) {
   }
 
   function reuseQuestion() {
+    changeLanguage(languageCode(savedEntry.response.language));
     setQuestion(savedEntry.question);
     setContext({ ...EMPTY_CONTEXT, ...savedEntry.context });
     setShowContext(Object.keys(savedEntry.context).length > 0);
@@ -285,29 +304,29 @@ export default function AdvisoryScreen({ token, history }) {
 
   const form = (
     <>
-      <Text style={styles.eyebrow}>SOURCE-GROUNDED FARMING HELP</Text>
+      <Text style={styles.eyebrow}>{t('SOURCE-GROUNDED FARMING HELP')}</Text>
       <View style={styles.savedActions}>
-        <Text style={styles.heading}>Ask an advisor</Text>
+        <Text style={styles.heading}>{t('Ask an advisor')}</Text>
         {!!history && (
-          <TouchableOpacity accessibilityRole="button" style={styles.historyButton} accessibilityLabel="Jump to recent questions"
+          <TouchableOpacity accessibilityRole="button" style={styles.historyButton} accessibilityLabel={t('Jump to recent questions')}
             onPress={() => scroll.current?.scrollTo({ y: historyTop.current, animated: true })}>
-            <Text style={styles.historyLink}>Recent ↓</Text>
+            <Text style={styles.historyLink}>{t('Recent ↓')}</Text>
           </TouchableOpacity>
         )}
       </View>
-      <Text style={styles.subtitle}>Get an English answer grounded in your agricultural knowledge sources.</Text>
+      <Text style={styles.subtitle}>{t('Choose the language for voice input and your answer. You can also type in mixed languages.')}</Text>
 
       <View style={styles.formCard}>
         <View style={styles.inputHeading}>
-          <Text style={styles.label}>What would you like help with?</Text>
-          <Text style={styles.languagePill}>ENGLISH</Text>
+          <Text style={styles.label}>{t('What would you like help with?')}</Text>
         </View>
+        <LanguagePicker value={answerLanguage} onChange={changeLanguage} disabled={busy || voiceBusy || downloading} />
         <TextInput
-          accessibilityLabel="Your farming question"
+          accessibilityLabel={t('Your farming question')}
           style={styles.questionInput}
           value={question}
           onChangeText={setQuestion}
-          placeholder="Describe a crop problem or ask a farming question…"
+          placeholder={t('Describe a crop problem or ask a farming question…')}
           placeholderTextColor="#93A095"
           multiline
           maxLength={2000}
@@ -320,28 +339,28 @@ export default function AdvisoryScreen({ token, history }) {
           <Text style={styles.characterCount}>{question.length}/2000</Text>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={listening ? 'Stop voice input' : 'Start English voice input'}
+            accessibilityLabel={listening ? t('Stop voice input') : t('Start voice input')}
             accessibilityState={{ selected: listening }}
             style={[styles.voiceButton, listening && styles.voiceButtonActive, busy && styles.askButtonDisabled]}
             onPress={toggleVoiceInput}
             disabled={busy || preparingVoice}
           >
-            <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{preparingVoice ? 'Starting…' : listening ? '■ Stop' : '🎙 Speak'}</Text>
+            <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{preparingVoice ? t('Starting…') : listening ? t('■ Stop') : t('🎙 Speak')}</Text>
           </TouchableOpacity>
         </View>
-        {!!voiceStatus && <Text style={styles.voiceStatus}>{voiceStatus}</Text>}
+        {!!voiceStatus && <Text style={styles.voiceStatus}>{t(voiceStatus)}</Text>}
         {showSettings && (
           <TouchableOpacity accessibilityRole="button" style={styles.modelButton}
             onPress={() => Linking.openSettings().catch(() => setError('Open your device settings and allow microphone access for Agroassist.'))}>
-            <Text style={styles.modelButtonText}>Open app settings</Text>
+            <Text style={styles.modelButtonText}>{t('Open app settings')}</Text>
           </TouchableOpacity>
         )}
         {needsOfflineModel && Platform.OS === 'android' && (
-          <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineEnglishModel} disabled={downloading}>
-            <Text style={styles.modelButtonText}>{downloading ? 'Waiting for Android…' : 'Download English offline model'}</Text>
+          <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineModel} disabled={downloading}>
+            <Text style={styles.modelButtonText}>{downloading ? t('Waiting for Android…') : t('Download offline model')}</Text>
           </TouchableOpacity>
         )}
-        <Text style={styles.inputTip}>Voice input uses on-device English speech recognition. Spoken audio is not sent to Agroassist.</Text>
+        <Text style={styles.inputTip}>{t('Voice input uses on-device speech recognition. Spoken audio is not sent to Agroassist.')}</Text>
 
         <TouchableOpacity
           style={styles.contextToggle}
@@ -351,8 +370,8 @@ export default function AdvisoryScreen({ token, history }) {
         >
           <View style={styles.contextMark}><Text style={styles.contextPlus}>{showContext ? '−' : '+'}</Text></View>
           <View style={styles.contextCopy}>
-            <Text style={styles.contextTitle}>Add farm context</Text>
-            <Text style={styles.contextHint}>Crop, stage, season, and district can improve relevance.</Text>
+            <Text style={styles.contextTitle}>{t('Add farm context')}</Text>
+            <Text style={styles.contextHint}>{t('Crop, stage, season, and district can improve relevance.')}</Text>
           </View>
           <Text style={styles.chevron}>{showContext ? '⌃' : '⌄'}</Text>
         </TouchableOpacity>
@@ -361,14 +380,14 @@ export default function AdvisoryScreen({ token, history }) {
           <View style={styles.contextFields}>
             {CONTEXT_FIELDS.map((field) => (
               <View key={field.key} style={styles.contextField}>
-                <Text style={styles.fieldLabel}>{field.label}</Text>
+                <Text style={styles.fieldLabel}>{t(field.label)}</Text>
                 <TextInput
-                  accessibilityLabel={field.label}
+                  accessibilityLabel={t(field.label)}
                   editable={!busy}
                   value={context[field.key]}
                   onChangeText={(value) => updateContext(field.key, value)}
                   style={styles.contextInput}
-                  placeholder={field.placeholder}
+                  placeholder={t(field.placeholder)}
                   placeholderTextColor="#93A095"
                   maxLength={field.maxLength}
                   autoCapitalize="words"
@@ -378,7 +397,7 @@ export default function AdvisoryScreen({ token, history }) {
           </View>
         )}
 
-        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
 
         <TouchableOpacity
           accessibilityRole="button"
@@ -386,7 +405,7 @@ export default function AdvisoryScreen({ token, history }) {
           onPress={ask}
           disabled={busy || voiceBusy || !question.trim()}
         >
-          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>Find grounded advice  →</Text>}
+          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>{t('Find grounded advice  →')}</Text>}
         </TouchableOpacity>
       </View>
     </>
@@ -398,24 +417,24 @@ export default function AdvisoryScreen({ token, history }) {
         <View>
           <View style={styles.savedActions}>
             <TouchableOpacity accessibilityRole="button" style={styles.historyButton} onPress={() => showSaved(null)}>
-              <Text style={styles.historyLink}>‹ Back to Ask</Text>
+              <Text style={styles.historyLink}>{t('‹ Back to Ask')}</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={styles.historyButton} onPress={reuseQuestion}>
-              <Text style={styles.historyLink}>Use question</Text>
+              <Text style={styles.historyLink}>{t('Use question')}</Text>
             </TouchableOpacity>
           </View>
-          <Text style={styles.eyebrow}>SAVED ANSWER</Text>
+          <Text style={styles.eyebrow}>{t('SAVED ANSWER')}</Text>
           <Text accessibilityRole="header" style={styles.savedQuestion}>{savedEntry.question}</Text>
           <Text style={styles.savedDate}>{entryDetails(savedEntry)}</Text>
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
         </View>
       ) : form}
 
       {busy && (
         <View style={styles.waitCard}>
           <ActivityIndicator color={COLORS.green} />
-          <Text style={styles.waitTitle}>Checking trusted sources</Text>
-          <Text style={styles.waitText}>Matching your question with the agricultural knowledge base…</Text>
+          <Text style={styles.waitTitle}>{t('Checking trusted sources')}</Text>
+          <Text style={styles.waitText}>{t('Matching your question with the agricultural knowledge base…')}</Text>
         </View>
       )}
 
@@ -423,17 +442,17 @@ export default function AdvisoryScreen({ token, history }) {
         <View style={styles.results}>
           <View style={[styles.answerCard, response.needsMoreContext && styles.cautionCard]}>
             <View style={styles.answerHeader}>
-              <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.needsMoreContext ? 'EVIDENCE LIMITED' : 'ADVISORY'}</Text></View>
+              <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.sourceOnly ? t('RELATED SOURCE') : response.needsMoreContext ? t('EVIDENCE LIMITED') : t('ADVISORY')}</Text></View>
               <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} disabled={voiceBusy}
                 style={[styles.speakButton, voiceBusy && styles.askButtonDisabled]}>
                 <Text style={styles.speakIcon}>{speaking ? '■' : '◖'}</Text>
-                <Text style={styles.speakText}>{speaking ? 'Stop' : 'Read aloud'}</Text>
+                <Text style={styles.speakText}>{speaking ? t('Stop') : t('Read aloud')}</Text>
               </TouchableOpacity>
             </View>
-            {!!playbackError && <Text accessibilityRole="alert" style={styles.limitationText}>{playbackError}</Text>}
+            {!!playbackError && <Text accessibilityRole="alert" style={styles.limitationText}>{t(playbackError)}</Text>}
             <Text style={styles.answerText}>{response.answer}</Text>
-            {response.needsMoreContext && (
-              <Text style={styles.limitationText}>The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.</Text>
+            {response.needsMoreContext && !response.sourceOnly && (
+              <Text style={styles.limitationText}>{t('The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.')}</Text>
             )}
           </View>
 
@@ -441,8 +460,8 @@ export default function AdvisoryScreen({ token, history }) {
             <View style={styles.confidenceCard}>
               <View style={styles.confidenceTop}>
                 <View>
-                  <Text style={styles.sectionLabel}>RETRIEVAL CONFIDENCE</Text>
-                  <Text style={styles.confidenceLevel}>{confidence.level} match</Text>
+                  <Text style={styles.sectionLabel}>{t('RETRIEVAL CONFIDENCE')}</Text>
+                  <Text style={styles.confidenceLevel}>{t(confidence.level + ' match')}</Text>
                 </View>
                 <Text style={styles.confidenceScore}>{Math.round(confidence.score * 100)}%</Text>
               </View>
@@ -455,7 +474,7 @@ export default function AdvisoryScreen({ token, history }) {
             <View style={styles.whyCard}>
               <View style={styles.whyIcon}><Text style={styles.whyGlyph}>i</Text></View>
               <View style={styles.whyCopy}>
-                <Text style={styles.whyTitle}>Why this advice?</Text>
+                <Text style={styles.whyTitle}>{t('Why this advice?')}</Text>
                 <Text style={styles.whyText}>{response.whyThisAdvice}</Text>
               </View>
             </View>
@@ -463,8 +482,8 @@ export default function AdvisoryScreen({ token, history }) {
 
           <View style={styles.sourcesHeading}>
             <View>
-              <Text style={styles.resultsTitle}>Sources used</Text>
-              <Text style={styles.resultsSubtitle}>Passages that support this answer</Text>
+              <Text style={styles.resultsTitle}>{t('Sources used')}</Text>
+              <Text style={styles.resultsSubtitle}>{t('Passages that support this answer')}</Text>
             </View>
             <Text style={styles.sourceCount}>{response.citations?.length || 0}</Text>
           </View>
@@ -474,14 +493,14 @@ export default function AdvisoryScreen({ token, history }) {
                 <View key={`${citation.sourceId || citation.title}-${index}`} style={styles.sourceCard}>
                   <View style={styles.sourceNumber}><Text style={styles.sourceNumberText}>{index + 1}</Text></View>
                   <View style={styles.sourceCopy}>
-                    <Text style={styles.sourceOrganization}>{citation.organization || 'Agricultural source'}{citation.page ? ` · p. ${citation.page}` : ''}</Text>
-                    <Text style={styles.sourceTitle}>{citation.title || 'Untitled document'}</Text>
+                    <Text style={styles.sourceOrganization}>{citation.organization || t('Agricultural source')}{citation.page ? ` · p. ${citation.page}` : ''}</Text>
+                    <Text style={styles.sourceTitle}>{citation.title || t('Untitled document')}</Text>
                     {!!citation.excerpt && <Text style={styles.excerpt} numberOfLines={4}>
-                      {citation.summary ? `Source summary · ${citation.excerpt}` : `“${citation.excerpt}”`}
+                      {citation.summary ? `${t('Source summary')} · ${citation.excerpt}` : `“${citation.excerpt}”`}
                     </Text>}
                     {!!citation.url && (
                       <TouchableOpacity onPress={() => openSource(citation.url)} accessibilityRole="link">
-                        <Text style={styles.sourceLink}>View source ↗</Text>
+                        <Text style={styles.sourceLink}>{t('View source ↗')}</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -489,9 +508,9 @@ export default function AdvisoryScreen({ token, history }) {
               ))}
             </View>
           ) : (
-            <View style={styles.noSources}><Text style={styles.noSourcesText}>No supporting citations were returned for this answer.</Text></View>
+            <View style={styles.noSources}><Text style={styles.noSourcesText}>{t('No supporting citations were returned for this answer.')}</Text></View>
           )}
-          <Text style={styles.disclaimer}>Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.</Text>
+          <Text style={styles.disclaimer}>{t('Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.')}</Text>
         </View>
       )}
       {!!history && !savedEntry && (
@@ -505,7 +524,7 @@ export default function AdvisoryScreen({ token, history }) {
 function voiceErrorMessage(code) {
   if (code === 'not-allowed') return 'Microphone permission was denied. Allow it in device settings or type your question.';
   if (code === 'no-speech' || code === 'speech-timeout') return 'No speech was detected. Try again in a quiet place or type your question.';
-  if (code === 'language-not-supported') return 'English offline speech recognition is not available on this device. You can type your question.';
+  if (code === 'language-not-supported') return 'Offline recognition for this language is not available on this device. You can type your question.';
   if (code === 'service-not-allowed') return 'The device speech recognition service is unavailable. You can type your question.';
   return 'Voice input did not complete. Please try again or type your question.';
 }
@@ -524,7 +543,6 @@ const styles = StyleSheet.create({
   formCard: { backgroundColor: COLORS.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line },
   inputHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
   label: { color: COLORS.ink, fontSize: 13, fontWeight: '800' },
-  languagePill: { color: COLORS.green, fontSize: 9, fontWeight: '800', letterSpacing: 0.6, backgroundColor: COLORS.paleGreen, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 5 },
   questionInput: { minHeight: 125, borderRadius: 13, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FBFCF9', padding: 13, color: COLORS.ink, fontSize: 14, lineHeight: 21 },
   characterCount: { color: '#8A988D', fontSize: 10, textAlign: 'right', marginTop: 6 },
   inputFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 5 },
@@ -558,7 +576,7 @@ const styles = StyleSheet.create({
   answerCard: { backgroundColor: COLORS.ink, borderRadius: 20, padding: 17 },
   cautionCard: { backgroundColor: '#49442F' },
   answerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
-  answerBadge: { alignSelf: 'flex-start', borderWidth: 1, borderColor: '#77917C', borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 },
+  answerBadge: { flexShrink: 1, alignSelf: 'flex-start', borderWidth: 1, borderColor: '#77917C', borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5 },
   answerBadgeText: { color: '#D6E8D4', fontSize: 9, fontWeight: '800', letterSpacing: 0.8 },
   speakButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5, paddingHorizontal: 8 },
   speakIcon: { color: '#D6E8D4', fontSize: 14 },

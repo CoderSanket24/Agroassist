@@ -1,12 +1,21 @@
 export const DEFAULT_ENGLISH = 'en-US';
 
 // An empty list can also mean the recognizer does not expose its installed models.
-// In that case let the on-device recognizer try English and report its own error.
+// In that case let the on-device recognizer try the selected language and report its own error.
 export function englishLocale(installed = []) {
   const tags = installed.map((tag) => tag.replaceAll('_', '-'));
   return tags.find((tag) => /^en-US$/i.test(tag))
     || tags.find((tag) => /^en(-|$)/i.test(tag))
     || DEFAULT_ENGLISH;
+}
+
+export function speechLocale(language, installed = []) {
+  if (language !== 'hi' && language !== 'mr') return englishLocale(installed);
+  const preferred = language + '-IN';
+  const tags = installed.map(tag => tag.replaceAll('_', '-'));
+  return tags.find(tag => tag.toLowerCase() === preferred.toLowerCase())
+    || tags.find(tag => tag.toLowerCase().split('-')[0] === language)
+    || preferred;
 }
 
 export function appendTranscript(original, transcript) {
@@ -38,7 +47,7 @@ export function createAnswerReader(speech) {
     await speech.stop().catch(() => {});
   }
 
-  function read(text, onFinish, onFailure) {
+  async function read(text, onFinish, onFailure, language = 'en') {
     const chunks = splitForSpeech(text, speech.maxSpeechInputLength || 3000);
     const run = {};
     active = run;
@@ -47,12 +56,26 @@ export function createAnswerReader(speech) {
       active = null;
       callback();
     };
+    let locale = speechLocale(language);
+    if (speech.getAvailableVoicesAsync) {
+      // Some engines otherwise silently play regional answers with an English voice.
+      let voices;
+      try {
+        voices = await speech.getAvailableVoicesAsync();
+      } catch {
+        voices = [];
+      }
+      if (active !== run) return;
+      const tags = (voices || []).map(voice => voice.language).filter(Boolean);
+      locale = speechLocale(language, tags);
+      if (tags.length && !tags.some(tag => tag.replaceAll('_', '-') === locale)) return finish(onFailure);
+    }
     const next = (index) => {
       if (active !== run) return;
       if (index === chunks.length) return finish(onFinish);
       try {
         speech.speak(chunks[index], {
-          language: DEFAULT_ENGLISH,
+          language: locale,
           rate: 0.94,
           onDone: () => next(index + 1),
           onStopped: () => finish(onFinish),

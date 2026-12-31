@@ -19,14 +19,14 @@
         {
           "photosPermission": "Allow Agroassist to choose a crop leaf photo for disease screening.",
           "cameraPermission": "Allow Agroassist to take a crop leaf photo for disease screening.",
-          "microphonePermission": "Allow Agroassist to listen to your English farming question."
+          "microphonePermission": "Allow Agroassist to listen to your farming question."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow Agroassist to listen to your English farming question.",
-          "speechRecognitionPermission": "Allow Agroassist to transcribe your English question on this device.",
+          "microphonePermission": "Allow Agroassist to listen to your farming question.",
+          "speechRecognitionPermission": "Allow Agroassist to transcribe your question on this device.",
           "androidSpeechServicePackages": [
             "com.google.android.as",
             "com.google.android.tts",
@@ -49,8 +49,8 @@
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         },
-        "NSSpeechRecognitionUsageDescription": "Allow Agroassist to transcribe your English question on this device.",
-        "NSMicrophoneUsageDescription": "Allow Agroassist to listen to your English farming question."
+        "NSSpeechRecognitionUsageDescription": "Allow Agroassist to transcribe your question on this device.",
+        "NSMicrophoneUsageDescription": "Allow Agroassist to listen to your farming question."
       }
     },
     "android": {

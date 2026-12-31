@@ -33,7 +33,8 @@ Response (`201 Created`):
   "farmerId": "uuid",
   "name": "Farmer name",
   "accessToken": "token",
-  "tokenType": "Bearer"
+  "tokenType": "Bearer",
+  "preferredLanguage": "mr"
 }
 ```
 
@@ -49,9 +50,11 @@ Read or update the authenticated farmer's name, district, preferred language, an
 
 ### `POST /api/v1/advisories`
 
-Requires a bearer token. The `language` field is optional and defaults to `en`. The server embeds the question with the supplied crop and growth stage using the ingestion model. Atlas filters by crop where provided. Soil test and Soil Health Card queries use the soil-testing topic across crops. The service excludes ineligible PDF pages, checks seasonal and district restrictions against supplied context, and selects up to `RAG_TOP_K` passages. It reserves drought contingency summaries for related questions.
+Requires a bearer token. The optional `language` field selects the response (`en`, `hi` or `mr`, default `en`). Questions can mix languages. Known localized farm fields are normalized only for retrieval. The server embeds the question with the supplied crop and growth stage using the ingestion model. Atlas filters by crop where provided. Soil test and Soil Health Card queries use the soil-testing topic across crops. The service excludes ineligible PDF pages, checks seasonal and district restrictions against supplied context, and selects up to `RAG_TOP_K` passages. It reserves drought contingency summaries for related questions.
 
-If no passage meets the configured relevance threshold, the server skips generation. If the selected model returns no citations or any unknown chunk ID, the server withholds its answer. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
+If no passage meets the configured relevance threshold, the server skips generation. The server withholds answers with missing or unknown citations. Hindi and Marathi also require Devanagari letters in both fields and pass through a conservative check for unsupported numbers and time units. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
+
+If a provider request fails, Hindi and Marathi can show a related translated public summary with `sourceOnly: true`, `needsMoreContext: true` and the original citation. This requires a matching translation and a first passage score of at least 0.75. It is presented as reading material. A rejected generated answer with invalid citations or unsupported quantities cannot trigger this fallback.
 
 For both advisory and disease responses, `summary: true` identifies a paraphrase in `excerpt` and `url` links to the original PDF page. Otherwise the excerpt contains source text with normalized formatting. Locally supplied sources may omit the URL.
 
@@ -94,11 +97,12 @@ Response (`200 OK`):
       "summary": true
     }
   ],
+  "sourceOnly": false,
   "needsMoreContext": false
 }
 ```
 
-Voice queries use speech-to-text to produce the same `question` input and then follow this exact advisory flow. The mobile app supports typed English questions and on-device English voice transcription, and reads answers aloud with on-device text-to-speech. The phone's English offline speech model must be available for voice input.
+Voice queries use the same `question` field after on-device speech recognition and farmer review. The phone requests a matching voice for the saved response language. Typed questions remain available when a speech model is missing.
 
 ## Weather
 
@@ -150,9 +154,9 @@ Example response (`200 OK`):
 
 ### `POST /api/v1/disease/detections`
 
-Requires a bearer token. Send `multipart/form-data` with `image` (required, JPEG/PNG/WebP, up to 10 MB), `crop` (required), and optional `growthStage`, `season`, and `district`. The supported crop list is returned in the validation error for an unsupported crop. The service accepts `maize` as `corn`, `bell pepper` as `pepper`, and `chili` as `chilli`.
+Requires a bearer token. Send `multipart/form-data` with `image` (required, JPEG/PNG/WebP, up to 10 MB), `crop` (required), and optional `growthStage`, `season`, `district` and `language` (`en`, `hi` or `mr`, default `en`). The supported crop list is returned in the validation error for an unsupported crop. The service accepts `maize` as `corn`, `bell pepper` as `pepper`, and `chili` as `chilli`.
 
-Spring Boot forwards the validated image to the local FastAPI YOLO service. Disease-management advice is generated in English by the existing RAG advisory flow only when the image prediction is confident enough. The detection is still returned when Atlas or the selected model is unavailable or the knowledge base lacks supporting evidence.
+Spring Boot forwards the validated image to the local FastAPI YOLO service. Disease-management advice is generated in the requested language by the existing RAG advisory flow only when the image prediction is confident enough. The detection is still returned when Atlas or the selected model is unavailable or the knowledge base lacks supporting evidence.
 
 Example detected response (`200 OK`):
 
@@ -190,12 +194,13 @@ Example detected response (`200 OK`):
         "summary": false
       }
     ],
+    "sourceOnly": false,
     "needsMoreContext": false
   }
 }
 ```
 
-`status` is `detected`, `healthy`, or `not_detected`. Because Spring omits null JSON fields, `disease` and `advice` are absent for `not_detected`; for `healthy`, the healthy `disease` prediction is present and `advice` is absent. Both statuses use `adviceStatus: "not_applicable"`. If disease confidence is below `DISEASE_ADVICE_MIN_CONFIDENCE` (default `0.55`), the prediction is returned but advice is withheld (`adviceStatus: "low_confidence"`). If evidence is insufficient, `adviceStatus` is `insufficient_evidence`; if the RAG dependencies fail, it is `unavailable`.
+`status` is `detected`, `healthy`, or `not_detected`. Because Spring omits null JSON fields, `disease` and `advice` are absent for `not_detected`; for `healthy`, the healthy `disease` prediction is present and `advice` is absent. Both statuses use `adviceStatus: "not_applicable"`. If disease confidence is below `DISEASE_ADVICE_MIN_CONFIDENCE` (default `0.55`), the prediction is returned but advice is withheld (`adviceStatus: "low_confidence"`). If evidence is insufficient, `adviceStatus` is `insufficient_evidence`; a translated reading passage has status `source_only`. Otherwise a dependency failure gives `unavailable`.
 
 Detection confidence describes the vision model prediction; it is distinct from advisory evidence confidence. The disease endpoint returns a per-request ID but does not persist detection history yet. The FastAPI service also exposes `GET /health` and internal `POST /predict`; mobile clients should call Spring Boot only.
 

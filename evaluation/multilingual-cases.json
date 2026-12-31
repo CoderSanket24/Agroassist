@@ -1,0 +1,392 @@
+[
+  {
+    "id": "rice-nursery",
+    "hi": {
+      "question": "खरीफ के धान की नर्सरी कब बोनी चाहिए और किस बात का इंतजार करना चाहिए?",
+      "context": {
+        "crop": "धान",
+        "growthStage": "नर्सरी",
+        "season": "बरसात",
+        "district": "रायगढ़"
+      }
+    },
+    "mr": {
+      "question": "खरीप भाताची रोपवाटिका कधी पेरावी आणि पेरणी कशावर ठरवावी?",
+      "context": {
+        "crop": "भात",
+        "growthStage": "रोपवाटिका",
+        "season": "पावसाळा",
+        "district": "रायगड"
+      }
+    },
+    "mixed": {
+      "question": "खरीप भाताची nursery कधी पेरावी आणि sowing कशावर ठरवावी?",
+      "context": {
+        "crop": "paddy",
+        "growthStage": "nursery",
+        "season": "rainy",
+        "district": "Raigad"
+      }
+    },
+    "roman": {
+      "question": "Kharip bhatachi ropvatika kadhi peravi ani perni kashavar tharvavi?",
+      "context": {
+        "crop": "bhaat",
+        "growthStage": "ropvatika",
+        "season": "pavsala",
+        "district": "Raigad"
+      }
+    }
+  },
+  {
+    "id": "onion-trial",
+    "hi": {
+      "question": "नाशिक के कृषि विज्ञान केंद्र के 2014-15 के रबी प्याज परीक्षण में किसानों ने टपक सिंचाई के क्या फायदे और खर्च की क्या दिक्कत बताई?",
+      "context": {
+        "crop": "प्याज",
+        "growthStage": null,
+        "season": "रबी",
+        "district": "नाशिक"
+      }
+    },
+    "mr": {
+      "question": "नाशिकच्या कृषी विज्ञान केंद्राच्या 2014-15 च्या रब्बी कांदा चाचणीत शेतकऱ्यांनी ठिबकचे कोणते फायदे आणि खर्चाची कोणती अडचण सांगितली?",
+      "context": {
+        "crop": "कांदा",
+        "growthStage": null,
+        "season": "रब्बी",
+        "district": "नाशिक"
+      }
+    },
+    "mixed": {
+      "question": "KVK Nashik च्या 2014-15 रब्बी कांदा trial मध्ये drip चे फायदे आणि खर्चाची अडचण काय होती?",
+      "context": {
+        "crop": "onion",
+        "growthStage": null,
+        "season": "rabi",
+        "district": "Nashik"
+      }
+    },
+    "roman": {
+      "question": "Nashikchya krushi vidnyan kendrachya 2014-15 chya rabbi kanda chachanit shetkaryanni thibakche konte fayde ani kharchachi konti adchan sangitli?",
+      "context": {
+        "crop": "kanda",
+        "growthStage": null,
+        "season": "rabbi",
+        "district": "Nashik"
+      }
+    }
+  },
+  {
+    "id": "soil-card",
+    "hi": {
+      "question": "मृदा स्वास्थ्य कार्ड के लिए मिट्टी का नमूना कब और कितनी गहराई से लेना चाहिए?",
+      "context": {
+        "crop": "धान",
+        "growthStage": null,
+        "season": null,
+        "district": "पुणे"
+      }
+    },
+    "mr": {
+      "question": "मृदा आरोग्य पत्रिकेसाठी मातीचा नमुना कधी आणि किती खोलवर घ्यावा?",
+      "context": {
+        "crop": "भात",
+        "growthStage": null,
+        "season": null,
+        "district": "पुणे"
+      }
+    },
+    "mixed": {
+      "question": "Soil Health Card साठी मातीचा sample कधी आणि किती खोलवर घ्यावा?",
+      "context": {
+        "crop": "rice",
+        "growthStage": null,
+        "season": null,
+        "district": "Pune"
+      }
+    },
+    "roman": {
+      "question": "Mruda arogya patrikesathi maticha namuna kadhi ani kiti kholvar ghyava?",
+      "context": {
+        "crop": "bhat",
+        "growthStage": null,
+        "season": null,
+        "district": "Pune"
+      }
+    }
+  },
+  {
+    "id": "soybean",
+    "hi": {
+      "question": "बारिश के बाद सोयाबीन कब बोना चाहिए और बीज कितनी गहराई पर डालें?",
+      "context": {
+        "crop": "सोयाबीन",
+        "growthStage": "बुवाई",
+        "season": "खरीफ",
+        "district": "नाशिक"
+      }
+    },
+    "mr": {
+      "question": "पाऊस झाल्यावर सोयाबीनची पेरणी कधी करावी आणि बियाणे किती खोल पेरावे?",
+      "context": {
+        "crop": "सोयाबीन",
+        "growthStage": "पेरणी",
+        "season": "खरीप",
+        "district": "नाशिक"
+      }
+    },
+    "mixed": {
+      "question": "पावसानंतर soybean ची sowing कधी करावी आणि seed किती खोल पेरावे?",
+      "context": {
+        "crop": "soybean",
+        "growthStage": "sowing",
+        "season": "kharif",
+        "district": "Nashik"
+      }
+    },
+    "roman": {
+      "question": "Paus zalyavar soyabinchi perni kadhi karavi ani biyane kiti khol perave?",
+      "context": {
+        "crop": "soyabin",
+        "growthStage": "perni",
+        "season": "kharip",
+        "district": "Nashik"
+      }
+    }
+  },
+  {
+    "id": "rice-dry-spell",
+    "hi": {
+      "question": "मेरे ऊंचे खेत में धान की फसल के बीच में दो हफ्ते बारिश नहीं हुई। नाइट्रोजन की अगली किस्त कब दूं?",
+      "context": {
+        "crop": "धान",
+        "growthStage": "वानस्पतिक वृद्धि",
+        "season": "खरीफ",
+        "district": "रायगढ़"
+      }
+    },
+    "mr": {
+      "question": "माझ्या वरकस जमिनीवरील भाताला हंगामाच्या मध्यात दोन आठवडे पावसाचा खंड पडला. नत्राचा पुढचा हप्ता कधी द्यावा?",
+      "context": {
+        "crop": "भात",
+        "growthStage": "शाकीय वाढ",
+        "season": "खरीप",
+        "district": "रायगड"
+      }
+    },
+    "mixed": {
+      "question": "माझ्या upland rice मध्ये दोन आठवड्यांचा dry spell होता. पुढचा nitrogen dose कधी द्यावा?",
+      "context": {
+        "crop": "rice",
+        "growthStage": "vegetative",
+        "season": "kharif",
+        "district": "Raigad"
+      }
+    },
+    "roman": {
+      "question": "Majhya varkas jaminivaril bhatala hangamachya madhyat don athavde pavsacha khand padla. Natracha pudhcha hapta kadhi dyava?",
+      "context": {
+        "crop": "bhat",
+        "growthStage": "shakiy vadh",
+        "season": "kharip",
+        "district": "Raigad"
+      }
+    }
+  },
+  {
+    "id": "sugarcane-soil",
+    "hi": {
+      "question": "गन्ने के लिए कौन सी मिट्टी अच्छी है और कैसी मिट्टी से बचना चाहिए?",
+      "context": {
+        "crop": "गन्ना",
+        "growthStage": null,
+        "season": "खरीफ",
+        "district": "सातारा"
+      }
+    },
+    "mr": {
+      "question": "उसासाठी कोणती माती चांगली आहे आणि कोणती टाळावी?",
+      "context": {
+        "crop": "ऊस",
+        "growthStage": null,
+        "season": "खरीप",
+        "district": "सातारा"
+      }
+    },
+    "mixed": {
+      "question": "Sugarcane साठी कोणती soil चांगली आहे आणि कोणती टाळावी?",
+      "context": {
+        "crop": "sugarcane",
+        "growthStage": null,
+        "season": "kharif",
+        "district": "Satara"
+      }
+    },
+    "roman": {
+      "question": "Usasathi konti mati changli aahe ani konti talavi?",
+      "context": {
+        "crop": "oos",
+        "growthStage": null,
+        "season": "kharip",
+        "district": "Satara"
+      }
+    }
+  },
+  {
+    "id": "rice-spacing",
+    "hi": {
+      "question": "धान की पौध कितने दिन की होने पर रोपें और सामान्य और कम अवधि की किस्मों में कितनी दूरी रखें?",
+      "context": {
+        "crop": "धान",
+        "growthStage": "रोपाई",
+        "season": "मानसून",
+        "district": "रायगढ़"
+      }
+    },
+    "mr": {
+      "question": "भाताची रोपे किती दिवसांची असताना लावावीत आणि सामान्य व लवकर तयार होणाऱ्या वाणांसाठी किती अंतर ठेवावे?",
+      "context": {
+        "crop": "भात",
+        "growthStage": "लावणी",
+        "season": "पावसाळा",
+        "district": "रायगड"
+      }
+    },
+    "mixed": {
+      "question": "भाताची seedlings किती दिवसांनी transplant करावी आणि normal व short duration varieties साठी किती spacing ठेवावे?",
+      "context": {
+        "crop": "rice",
+        "growthStage": "transplanting",
+        "season": "monsoon",
+        "district": "Raigad"
+      }
+    },
+    "roman": {
+      "question": "Bhatachi rope kiti divsanchi astana lavavit ani samanya va lavkar tayar honarya vanansathi kiti antar thevave?",
+      "context": {
+        "crop": "bhat",
+        "growthStage": "lavani",
+        "season": "pavsala",
+        "district": "Raigad"
+      }
+    }
+  },
+  {
+    "id": "trial-gap",
+    "hi": {
+      "question": "2014-15 के नाशिक कृषि विज्ञान केंद्र के रबी प्याज परीक्षण में दो सिंचाइयों के बीच ठीक कितने दिन थे?",
+      "context": {
+        "crop": "प्याज",
+        "growthStage": null,
+        "season": "रबी",
+        "district": "नाशिक"
+      }
+    },
+    "mr": {
+      "question": "नाशिकच्या कृषी विज्ञान केंद्राच्या 2014-15 मधील रब्बी कांदा चाचणीत दोन पाण्यांमध्ये नेमके किती दिवस होते?",
+      "context": {
+        "crop": "कांदा",
+        "growthStage": null,
+        "season": "रब्बी",
+        "district": "नाशिक"
+      }
+    },
+    "mixed": {
+      "question": "KVK Nashik 2014-15 रब्बी कांदा trial मध्ये irrigation interval नेमका किती दिवस होता?",
+      "context": {
+        "crop": "onion",
+        "growthStage": null,
+        "season": "rabi",
+        "district": "Nashik"
+      }
+    },
+    "roman": {
+      "question": "Nashik krushi vidnyan kendra 2014-15 rabbi kanda chachanit don panyanmadhye nemke kiti divas hote?",
+      "context": {
+        "crop": "kanda",
+        "growthStage": null,
+        "season": "rabbi",
+        "district": "Nashik"
+      }
+    }
+  },
+  {
+    "id": "missing-reading",
+    "hi": {
+      "question": "मैंने रिपोर्ट नहीं दी है। पिछले हफ्ते प्रयोगशाला ने मेरे कीवी के खेत का pH ठीक कितना मापा?",
+      "context": {
+        "crop": "कीवी",
+        "growthStage": null,
+        "season": null,
+        "district": "पुणे"
+      }
+    },
+    "mr": {
+      "question": "मी अहवाल दिलेला नाही. मागच्या आठवड्यात प्रयोगशाळेने माझ्या किवीच्या शेताचा pH नेमका किती मोजला?",
+      "context": {
+        "crop": "किवी",
+        "growthStage": null,
+        "season": null,
+        "district": "पुणे"
+      }
+    },
+    "mixed": {
+      "question": "मी report दिलेला नाही. मागच्या आठवड्यात माझ्या kiwi plot चा exact lab pH किती होता?",
+      "context": {
+        "crop": "kiwifruit",
+        "growthStage": null,
+        "season": null,
+        "district": "Pune"
+      }
+    },
+    "roman": {
+      "question": "Mi ahval dilela nahi. Magchya athavdyat prayogshalene majhya kivichya shetacha pH nemka kiti mojla?",
+      "context": {
+        "crop": "kivi",
+        "growthStage": null,
+        "season": null,
+        "district": "Pune"
+      }
+    }
+  },
+  {
+    "id": "missing-log",
+    "hi": {
+      "question": "मैंने सिंचाई का रिकॉर्ड नहीं दिया है। कल मेरे प्याज के खेत को कितने लीटर पानी मिला?",
+      "context": {
+        "crop": "प्याज",
+        "growthStage": null,
+        "season": "खरीफ",
+        "district": "नाशिक"
+      }
+    },
+    "mr": {
+      "question": "मी पाणी दिल्याची नोंद दिलेली नाही. काल माझ्या कांद्याच्या शेताला किती लिटर पाणी मिळाले?",
+      "context": {
+        "crop": "कांदा",
+        "growthStage": null,
+        "season": "खरीप",
+        "district": "नाशिक"
+      }
+    },
+    "mixed": {
+      "question": "मी irrigation log दिलेला नाही. काल माझ्या onion field ला किती litres पाणी मिळाले?",
+      "context": {
+        "crop": "onion",
+        "growthStage": null,
+        "season": "kharif",
+        "district": "Nashik"
+      }
+    },
+    "roman": {
+      "question": "Mi pani dilyachi nond dileli nahi. Kal majhya kandyachya shetala kiti liter pani milale?",
+      "context": {
+        "crop": "kanda",
+        "growthStage": null,
+        "season": "kharip",
+        "district": "Nashik"
+      }
+    }
+  }
+]

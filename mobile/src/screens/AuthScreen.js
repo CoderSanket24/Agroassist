@@ -1,3 +1,5 @@
+import { LanguagePicker, useLanguage } from '../i18n/Language';
+import { languageCode } from '../i18n/messages.mjs';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +16,8 @@ import { apiRequest } from '../api/client';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', error: '#A33A2B' };
 
-export default function AuthScreen({ onAuthenticated }) {
+export default function AuthScreen({ onAuthenticated, onLanguageChange }) {
+  const { language, t } = useLanguage();
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -43,7 +46,7 @@ export default function AuthScreen({ onAuthenticated }) {
     setBusy(true);
     try {
       const payload = isRegistering
-        ? { name: name.trim(), phone: normalizedPhone, password, district: district.trim() || null, preferredLanguage: 'en' }
+        ? { name: name.trim(), phone: normalizedPhone, password, district: district.trim() || null, preferredLanguage: languageCode(language) }
         : { phone: normalizedPhone, password };
       const result = await apiRequest(isRegistering ? '/api/v1/auth/register' : '/api/v1/auth/login', {
         method: 'POST',
@@ -70,44 +73,45 @@ export default function AuthScreen({ onAuthenticated }) {
           <Text style={styles.brandName}>Agroassist</Text>
         </View>
 
+        <LanguagePicker value={language} onChange={onLanguageChange} disabled={busy} />
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>YOUR FARM, BETTER SUPPORTED</Text>
-          <Text style={styles.heading}>{isRegistering ? 'Let’s get your farm started.' : 'Good to have you back.'}</Text>
+          <Text style={styles.eyebrow}>{t('YOUR FARM, BETTER SUPPORTED')}</Text>
+          <Text style={styles.heading}>{isRegistering ? t('Let’s get your farm started.') : t('Good to have you back.')}</Text>
           <Text style={styles.subtitle}>
             {isRegistering
-              ? 'Create a local account to keep your farming tools and activity together.'
-              : 'Sign in to see your farm dashboard and recent activity.'}
+              ? t('Create a local account to keep your farming tools and activity together.')
+              : t('Sign in to see your farm dashboard and recent activity.')}
           </Text>
         </View>
 
         <View style={styles.formCard}>
-          {isRegistering && <Field label="Your name" value={name} onChangeText={setName} placeholder="e.g. Anil Patil" autoCapitalize="words" />}
-          <Field label="Phone number" value={phone} onChangeText={setPhone} placeholder="+91 98765 43210" keyboardType="phone-pad" autoComplete="tel" />
+          {isRegistering && <Field label={t('Your name')} value={name} onChangeText={setName} placeholder={t('e.g. Anil Patil')} autoCapitalize="words" />}
+          <Field label={t('Phone number')} value={phone} onChangeText={setPhone} placeholder="+91 98765 43210" keyboardType="phone-pad" autoComplete="tel" />
           <Field
-            label="Password"
+            label={t('Password')}
             value={password}
             onChangeText={setPassword}
-            placeholder="At least 10 characters"
+            placeholder={t('At least 10 characters')}
             secureTextEntry
             autoComplete={isRegistering ? 'new-password' : 'current-password'}
           />
-          {isRegistering && <Field label="District (optional)" value={district} onChangeText={setDistrict} placeholder="e.g. Nashik" autoCapitalize="words" />}
+          {isRegistering && <Field label={t('District (optional)')} value={district} onChangeText={setDistrict} placeholder={t('e.g. Nashik')} autoCapitalize="words" />}
 
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
 
           <TouchableOpacity accessibilityRole="button" style={[styles.primaryButton, busy && styles.disabledButton]} onPress={submit} disabled={busy}>
-            {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.primaryButtonText}>{isRegistering ? 'Create account' : 'Sign in'}</Text>}
+            {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.primaryButtonText}>{isRegistering ? t('Create account') : t('Sign in')}</Text>}
           </TouchableOpacity>
 
           <View style={styles.switchRow}>
-            <Text style={styles.switchText}>{isRegistering ? 'Already have an account?' : 'New to Agroassist?'}</Text>
+            <Text style={styles.switchText}>{isRegistering ? t('Already have an account?') : t('New to Agroassist?')}</Text>
             <TouchableOpacity onPress={switchMode} disabled={busy} accessibilityRole="button">
-              <Text style={styles.switchAction}>{isRegistering ? ' Sign in' : ' Create account'}</Text>
+              <Text style={styles.switchAction}>{isRegistering ? ' ' + t('Sign in') : ' ' + t('Create account')}</Text>
             </TouchableOpacity>
           </View>
         </View>
 
-        <Text style={styles.footer}>Built for local farm decisions, one useful step at a time.</Text>
+        <Text style={styles.footer}>{t('Built for local farm decisions, one useful step at a time.')}</Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

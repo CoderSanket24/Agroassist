@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language';
 import React, { useState } from 'react';
 import * as Location from 'expo-location';
 import {
@@ -14,6 +15,7 @@ import { apiRequest } from '../api/client';
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
 
 export default function WeatherScreen({ token }) {
+  const { language, t } = useLanguage();
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
   const [crop, setCrop] = useState('');
@@ -84,16 +86,16 @@ export default function WeatherScreen({ token }) {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.eyebrow}>LOCAL FORECAST &amp; FIELD TIPS</Text>
-      <Text style={styles.heading}>Farm weather</Text>
-      <Text style={styles.subtitle}>Check local conditions and get practical tips for the next day.</Text>
+      <Text style={styles.eyebrow}>{t('LOCAL FORECAST & FIELD TIPS')}</Text>
+      <Text style={styles.heading}>{t('Farm weather')}</Text>
+      <Text style={styles.subtitle}>{t('Check local conditions and get practical tips for the next day.')}</Text>
 
       <View style={styles.requestCard}>
         <View style={styles.locationIntro}>
           <View style={styles.locationIcon}><Text style={styles.locationGlyph}>⌖</Text></View>
           <View style={styles.locationCopy}>
-            <Text style={styles.cardTitle}>Weather for your area</Text>
-            <Text style={styles.cardHint}>Your coordinates are used to request the forecast and are not included in your activity history.</Text>
+            <Text style={styles.cardTitle}>{t('Weather for your area')}</Text>
+            <Text style={styles.cardHint}>{t('Your coordinates are used to request the forecast and are not included in your activity history.')}</Text>
           </View>
         </View>
         <TouchableOpacity
@@ -102,7 +104,7 @@ export default function WeatherScreen({ token }) {
           onPress={getLocalWeather}
           disabled={locating || busy}
         >
-          {locating ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.primaryButtonText}>Use my current location</Text>}
+          {locating ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.primaryButtonText}>{t('Use my current location')}</Text>}
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -111,7 +113,7 @@ export default function WeatherScreen({ token }) {
           style={styles.coordinateToggle}
           onPress={() => setShowCoordinates((visible) => !visible)}
         >
-          <Text style={styles.coordinateToggleText}>{showCoordinates ? 'Hide manual location' : 'Enter coordinates manually'}</Text>
+          <Text style={styles.coordinateToggleText}>{showCoordinates ? t('Hide manual location') : t('Enter coordinates manually')}</Text>
           <Text style={styles.coordinateChevron}>{showCoordinates ? '⌃' : '⌄'}</Text>
         </TouchableOpacity>
 
@@ -119,9 +121,9 @@ export default function WeatherScreen({ token }) {
           <View style={styles.manualFields}>
             <View style={styles.coordinateRow}>
               <View style={styles.coordinateField}>
-                <Text style={styles.fieldLabel}>Latitude</Text>
+                <Text style={styles.fieldLabel}>{t('Latitude')}</Text>
                 <TextInput
-                  accessibilityLabel="Latitude"
+                  accessibilityLabel={t('Latitude')}
                   value={latitude}
                   onChangeText={setLatitude}
                   keyboardType="numbers-and-punctuation"
@@ -131,9 +133,9 @@ export default function WeatherScreen({ token }) {
                 />
               </View>
               <View style={styles.coordinateField}>
-                <Text style={styles.fieldLabel}>Longitude</Text>
+                <Text style={styles.fieldLabel}>{t('Longitude')}</Text>
                 <TextInput
-                  accessibilityLabel="Longitude"
+                  accessibilityLabel={t('Longitude')}
                   value={longitude}
                   onChangeText={setLongitude}
                   keyboardType="numbers-and-punctuation"
@@ -149,42 +151,42 @@ export default function WeatherScreen({ token }) {
               onPress={getCoordinatesWeather}
               disabled={busy || !latitude.trim() || !longitude.trim()}
             >
-              {busy ? <ActivityIndicator color={COLORS.green} /> : <Text style={styles.secondaryButtonText}>Get forecast</Text>}
+              {busy ? <ActivityIndicator color={COLORS.green} /> : <Text style={styles.secondaryButtonText}>{t('Get forecast')}</Text>}
             </TouchableOpacity>
           </View>
         )}
 
         <View style={styles.contextFields}>
-          <Text style={styles.contextTitle}>Personalize your tips <Text style={styles.optional}>(optional)</Text></Text>
+          <Text style={styles.contextTitle}>{t('Personalize your tips')}{' '}<Text style={styles.optional}>{t('(optional)')}</Text></Text>
           <View style={styles.coordinateRow}>
             <View style={styles.coordinateField}>
-              <Text style={styles.fieldLabel}>Crop</Text>
+              <Text style={styles.fieldLabel}>{t('Crop')}</Text>
               <TextInput
-                accessibilityLabel="Crop"
+                accessibilityLabel={t('Crop')}
                 value={crop}
                 onChangeText={setCrop}
                 style={styles.input}
-                placeholder="e.g. tomato"
+                placeholder={t('e.g. tomato')}
                 placeholderTextColor="#93A095"
                 maxLength={80}
                 autoCapitalize="words"
               />
             </View>
             <View style={styles.coordinateField}>
-              <Text style={styles.fieldLabel}>Growth stage</Text>
+              <Text style={styles.fieldLabel}>{t('Growth stage')}</Text>
               <TextInput
-                accessibilityLabel="Growth stage"
+                accessibilityLabel={t('Growth stage')}
                 value={growthStage}
                 onChangeText={setGrowthStage}
                 style={styles.input}
-                placeholder="e.g. flowering"
+                placeholder={t('e.g. flowering')}
                 placeholderTextColor="#93A095"
                 maxLength={80}
                 autoCapitalize="words"
               />
             </View>
           </View>
-          <Text style={styles.contextHint}>Tips use these details when provided. Refresh after changing them.</Text>
+          <Text style={styles.contextHint}>{t('Tips use these details when provided. Refresh after changing them.')}</Text>
           {!!weather && (
             <TouchableOpacity
               accessibilityRole="button"
@@ -192,17 +194,17 @@ export default function WeatherScreen({ token }) {
               onPress={getCoordinatesWeather}
               disabled={busy || !latitude.trim() || !longitude.trim()}
             >
-              {busy ? <ActivityIndicator color={COLORS.green} /> : <Text style={styles.secondaryButtonText}>Refresh forecast</Text>}
+              {busy ? <ActivityIndicator color={COLORS.green} /> : <Text style={styles.secondaryButtonText}>{t('Refresh forecast')}</Text>}
             </TouchableOpacity>
           )}
         </View>
-        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
       </View>
 
       {busy && (
         <View style={styles.loadingCard}>
           <ActivityIndicator color={COLORS.green} />
-          <Text style={styles.loadingText}>Getting your local forecast…</Text>
+          <Text style={styles.loadingText}>{t('Getting your local forecast…')}</Text>
         </View>
       )}
 
@@ -211,44 +213,44 @@ export default function WeatherScreen({ token }) {
           <View style={styles.currentCard}>
             <View style={styles.currentTop}>
               <View style={styles.currentLocation}>
-                <Text style={styles.currentEyebrow}>CURRENT CONDITIONS</Text>
-                <Text style={styles.placeName}>{weather.location && weather.location.name ? weather.location.name : 'Your area'}{weather.location && weather.location.country ? ', ' + weather.location.country : ''}</Text>
+                <Text style={styles.currentEyebrow}>{t('CURRENT CONDITIONS')}</Text>
+                <Text style={styles.placeName}>{weather.location && weather.location.name ? weather.location.name : t('Your area')}{weather.location && weather.location.country ? ', ' + weather.location.country : ''}</Text>
               </View>
               <Text style={styles.weatherIcon}>{weatherGlyph(current && current.weatherCode)}</Text>
             </View>
             <View style={styles.temperatureRow}>
               <Text style={styles.temperature}>{Math.round(current && current.temperatureC != null ? current.temperatureC : 0)}°</Text>
               <View style={styles.conditionCopy}>
-                <Text style={styles.condition}>{capitalize(current && (current.description || current.condition) || 'Weather')}</Text>
-                <Text style={styles.feelsLike}>Feels like {Math.round(current && current.feelsLikeC != null ? current.feelsLikeC : current && current.temperatureC != null ? current.temperatureC : 0)}°C</Text>
+                <Text style={styles.condition}>{t(capitalize(current && (current.description || current.condition) || 'Weather'))}</Text>
+                <Text style={styles.feelsLike}>{t('Feels like')} {Math.round(current && current.feelsLikeC != null ? current.feelsLikeC : current && current.temperatureC != null ? current.temperatureC : 0)}°C</Text>
               </View>
             </View>
             <View style={styles.currentMetrics}>
-              <Metric label="Humidity" value={(current && current.humidityPercent != null ? current.humidityPercent : '—') + '%'} />
-              <Metric label="Wind" value={formatNumber(current && current.windSpeedMetersPerSecond) + ' m/s'} />
-              <Metric label="Crop" value={crop.trim() || '—'} />
+              <Metric label={t('Humidity')} value={(current && current.humidityPercent != null ? current.humidityPercent : '—') + '%'} />
+              <Metric label={t('Wind')} value={formatNumber(current && current.windSpeedMetersPerSecond) + ' m/s'} />
+              <Metric label={t('Crop')} value={crop.trim() || '—'} />
             </View>
           </View>
 
           <View style={styles.sectionHeading}>
             <View>
-              <Text style={styles.sectionTitle}>Next 24 hours</Text>
-              <Text style={styles.sectionHint}>Forecast updates in 3-hour intervals</Text>
+              <Text style={styles.sectionTitle}>{t('Next 24 hours')}</Text>
+              <Text style={styles.sectionHint}>{t('Forecast updates in 3-hour intervals')}</Text>
             </View>
             <Text style={styles.periodCount}>{upcoming.length} periods</Text>
           </View>
           <View style={styles.forecastList}>
             {upcoming.map((period, index) => (
               <View key={String(period.timeUtc) + '-' + index} style={styles.forecastRow}>
-                <Text style={styles.forecastTime}>{formatTime(period.timeUtc)}</Text>
+                <Text style={styles.forecastTime}>{formatTime(period.timeUtc, language)}</Text>
                 <Text style={styles.forecastIcon}>{weatherGlyph(period.weatherCode)}</Text>
                 <View style={styles.forecastCondition}>
-                  <Text style={styles.forecastConditionText}>{capitalize(period.description || period.condition || 'Weather')}</Text>
-                  <Text style={styles.forecastHumidity}>Humidity {period.humidityPercent}%</Text>
+                  <Text style={styles.forecastConditionText}>{t(capitalize(period.description || period.condition || 'Weather'))}</Text>
+                  <Text style={styles.forecastHumidity}>{t('Humidity')} {period.humidityPercent}%</Text>
                 </View>
                 <View style={styles.forecastValues}>
                   <Text style={styles.forecastTemp}>{Math.round(period.temperatureC)}°C</Text>
-                  <Text style={styles.rainValue}>Rain {formatNumber(period.rainfallMm)} mm</Text>
+                  <Text style={styles.rainValue}>{t('Rain')} {formatNumber(period.rainfallMm)} mm</Text>
                 </View>
               </View>
             ))}
@@ -258,19 +260,19 @@ export default function WeatherScreen({ token }) {
             <View style={styles.tipsHeader}>
               <View style={styles.tipsIcon}><Text style={styles.tipsGlyph}>✦</Text></View>
               <View>
-                <Text style={styles.tipsTitle}>Tips for your farm</Text>
-                <Text style={styles.tipsSubtitle}>Based on the forecast for the next 24 hours</Text>
+                <Text style={styles.tipsTitle}>{t('Tips for your farm')}</Text>
+                <Text style={styles.tipsSubtitle}>{t('Based on the forecast for the next 24 hours')}</Text>
               </View>
             </View>
             {weather.farmingTips && weather.farmingTips.length ? weather.farmingTips.map((tip, index) => (
               <View key={String(index) + '-' + tip} style={styles.tipRow}>
                 <Text style={styles.tipBullet}>•</Text>
-                <Text style={styles.tipText}>{tip}</Text>
+                <Text style={styles.tipText}>{t(tip)}</Text>
               </View>
-            )) : <Text style={styles.tipText}>No farming tips were returned for this forecast.</Text>}
+            )) : <Text style={styles.tipText}>{t('No farming tips were returned for this forecast.')}</Text>}
           </View>
-          <Text style={styles.sourceNote}>Weather data: {weather.source || 'OpenWeatherMap'} · Updated {formatUpdatedAt(weather.fetchedAtUtc)}</Text>
-          <Text style={styles.disclaimer}>Use weather tips alongside local field conditions and agricultural guidance.</Text>
+          <Text style={styles.sourceNote}>{t('Weather data')} · {weather.source || 'OpenWeatherMap'} · {t('Updated')} {formatUpdatedAt(weather.fetchedAtUtc, language)}</Text>
+          <Text style={styles.disclaimer}>{t('Use weather tips alongside local field conditions and agricultural guidance.')}</Text>
         </View>
       )}
     </ScrollView>
@@ -296,16 +298,16 @@ function weatherGlyph(code) {
   return '◌';
 }
 
-function formatTime(value) {
+function formatTime(value, language) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(language + '-IN', { weekday: 'short', hour: 'numeric' }).format(date);
 }
 
-function formatUpdatedAt(value) {
+function formatUpdatedAt(value, language) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'just now';
-  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(date);
+  return new Intl.DateTimeFormat(language + '-IN', { hour: 'numeric', minute: '2-digit' }).format(date);
 }
 
 function formatNumber(value) {

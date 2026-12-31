@@ -1,3 +1,5 @@
+import { LanguageContext } from './src/i18n/Language';
+import { translate, languageCode } from './src/i18n/messages.mjs';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -33,6 +35,9 @@ function AppContent() {
   const [booting, setBooting] = useState(true);
   const [tab, setTab] = useState('home');
   const [sessionError, setSessionError] = useState('');
+  const [startLanguage, setStartLanguage] = useState('en');
+  const language = session ? languageCode(session.preferredLanguage) : startLanguage;
+  const t = message => translate(language, message);
   const farmerId = session?.farmerId;
   const history = useMemo(() => farmerId ? createAdvisoryHistory(SecureStore, farmerId) : null, [farmerId]);
 
@@ -49,6 +54,7 @@ function AppContent() {
     const nextSession = {
       farmerId: authResponse.farmerId,
       name: authResponse.name,
+      preferredLanguage: languageCode(authResponse.preferredLanguage ?? startLanguage),
       accessToken: authResponse.accessToken,
       tokenType: authResponse.tokenType || 'Bearer',
     };
@@ -60,13 +66,14 @@ function AppContent() {
 
   async function signOut() {
     await clearSession().catch(() => {});
+    setStartLanguage(language);
     setSession(null);
     setTab('home');
   }
 
   async function updateProfile(profile) {
     if (!session) return;
-    const updated = { ...session, name: profile.name };
+    const updated = { ...session, name: profile.name, preferredLanguage: languageCode(profile.preferredLanguage) };
     setSession(updated);
     await saveSession(updated).catch(() => {});
   }
@@ -76,7 +83,7 @@ function AppContent() {
       <SafeAreaView style={styles.loadingPage}>
         <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
         <ActivityIndicator color={COLORS.green} size="large" />
-        <Text style={styles.loadingText}>Preparing your farm space…</Text>
+        <Text style={styles.loadingText}>{t('Preparing your farm space…')}</Text>
       </SafeAreaView>
     );
   }
@@ -85,8 +92,10 @@ function AppContent() {
     return (
       <SafeAreaView style={styles.authPage}>
         <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
-        {!!sessionError && <Text accessibilityRole="alert" style={styles.sessionError}>{sessionError}</Text>}
-        <AuthScreen onAuthenticated={acceptAuthentication} />
+        {!!sessionError && <Text accessibilityRole="alert" style={styles.sessionError}>{t(sessionError)}</Text>}
+        <LanguageContext.Provider value={language}>
+          <AuthScreen onAuthenticated={acceptAuthentication} onLanguageChange={setStartLanguage} />
+        </LanguageContext.Provider>
       </SafeAreaView>
     );
   }
@@ -94,26 +103,28 @@ function AppContent() {
   return (
     <SafeAreaView style={styles.appPage}>
       <StatusBar barStyle="dark-content" backgroundColor={COLORS.paper} />
-      <View style={styles.screen}>
-        {tab === 'home' ? (
-          <DashboardScreen token={session.accessToken} fallbackName={session.name} onOpenProfile={() => setTab('profile')} />
-        ) : tab === 'advisory' ? (
-          <AdvisoryScreen key={farmerId} token={session.accessToken} history={history} />
-        ) : tab === 'weather' ? (
-          <WeatherScreen token={session.accessToken} />
-        ) : tab === 'disease' ? (
-          <DiseaseScreen token={session.accessToken} />
-        ) : (
-          <ProfileScreen token={session.accessToken} onSignOut={signOut} onProfileUpdated={updateProfile} />
-        )}
-      </View>
-      <View style={styles.tabBar}>
-        <TabButton label="Home" icon="⌂" active={tab === 'home'} onPress={() => setTab('home')} />
-        <TabButton label="Ask" icon="✦" active={tab === 'advisory'} onPress={() => setTab('advisory')} />
-        <TabButton label="Weather" icon="☼" active={tab === 'weather'} onPress={() => setTab('weather')} />
-        <TabButton label="Detect" icon="❀" active={tab === 'disease'} onPress={() => setTab('disease')} />
-        <TabButton label="Profile" icon="◉" active={tab === 'profile'} onPress={() => setTab('profile')} />
-      </View>
+      <LanguageContext.Provider value={language}>
+        <View style={styles.screen}>
+          {tab === 'home' ? (
+            <DashboardScreen token={session.accessToken} fallbackName={session.name} onOpenProfile={() => setTab('profile')} />
+          ) : tab === 'advisory' ? (
+            <AdvisoryScreen key={farmerId} token={session.accessToken} history={history} />
+          ) : tab === 'weather' ? (
+            <WeatherScreen token={session.accessToken} />
+          ) : tab === 'disease' ? (
+            <DiseaseScreen token={session.accessToken} />
+          ) : (
+            <ProfileScreen token={session.accessToken} onSignOut={signOut} onProfileUpdated={updateProfile} />
+          )}
+        </View>
+        <View style={styles.tabBar}>
+          <TabButton label={t('Home')} icon="⌂" active={tab === 'home'} onPress={() => setTab('home')} />
+          <TabButton label={t('Ask')} icon="✦" active={tab === 'advisory'} onPress={() => setTab('advisory')} />
+          <TabButton label={t('Weather')} icon="☼" active={tab === 'weather'} onPress={() => setTab('weather')} />
+          <TabButton label={t('Detect')} icon="❀" active={tab === 'disease'} onPress={() => setTab('disease')} />
+          <TabButton label={t('Profile')} icon="◉" active={tab === 'profile'} onPress={() => setTab('profile')} />
+        </View>
+      </LanguageContext.Provider>
     </SafeAreaView>
   );
 }

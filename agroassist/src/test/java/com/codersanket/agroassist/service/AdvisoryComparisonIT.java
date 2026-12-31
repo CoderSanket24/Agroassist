@@ -31,13 +31,18 @@ class AdvisoryComparisonIT {
             """;
 
     static String baselinePrompt(AdvisoryRequest request) {
-        return "Answer in English.\nFarmer question:\n" + request.question()
+        String language = switch (request.language()) {
+            case "hi" -> "Hindi using Devanagari";
+            case "mr" -> "Marathi using Devanagari";
+            default -> "English";
+        };
+        return "Write answer and whyThisAdvice in " + language + ".\nFarmer question:\n" + request.question()
                 + "\n\nFarmer context (may be empty):\n"
                 + JSON.writeValueAsString(AdvisoryService.toContextMap(request.context()));
     }
 
     static AdvisoryRequest request(JsonNode item) {
-        return new AdvisoryRequest(item.path("question").asString(), "en",
+        return new AdvisoryRequest(item.path("question").asString(), item.path("language").asString("en"),
                 JSON.treeToValue(item.path("context"), AdvisoryContext.class));
     }
 
@@ -86,7 +91,7 @@ class AdvisoryComparisonIT {
                             output.put("needsMoreContext", result.needsMoreContext());
                             output.put("citations", List.of());
                         } else {
-                            var result = advisory.answer(input);
+                            var result = advisory.answer(input, false);
                             output.put("answer", result.answer());
                             output.put("why", result.whyThisAdvice());
                             output.put("needsMoreContext", result.needsMoreContext());

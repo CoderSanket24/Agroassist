@@ -39,6 +39,7 @@ export function createAdvisoryHistory(storage, farmerId) {
     const entry = { question, context, response, savedAt: Date.now() };
     pending = load().then(async () => {
       const others = state.entries.filter(item => item.question !== question
+        || (item.response.language || 'en') !== (response.language || 'en')
         || FIELDS.some(field => item.context[field] !== context[field]));
       const entries = [entry, ...others].slice(0, LIMIT);
       try {

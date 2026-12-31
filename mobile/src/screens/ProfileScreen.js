@@ -1,3 +1,5 @@
+import { LanguagePicker, useLanguage } from '../i18n/Language';
+import { languageCode } from '../i18n/messages.mjs';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,6 +15,8 @@ import { apiRequest } from '../api/client';
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', error: '#A33A2B', paleGreen: '#E7F1E6' };
 
 export default function ProfileScreen({ token, onSignOut, onProfileUpdated }) {
+  const { language, t } = useLanguage();
+  const [preferredLanguage, setPreferredLanguage] = useState(language);
   const [profile, setProfile] = useState(null);
   const [name, setName] = useState('');
   const [district, setDistrict] = useState('');
@@ -30,6 +34,7 @@ export default function ProfileScreen({ token, onSignOut, onProfileUpdated }) {
       .then((result) => {
         if (!active) return;
         setProfile(result);
+        setPreferredLanguage(languageCode(result.preferredLanguage));
         setName(result.name || '');
         setDistrict(result.district || '');
       })
@@ -52,7 +57,7 @@ export default function ProfileScreen({ token, onSignOut, onProfileUpdated }) {
       const updated = await apiRequest('/api/v1/farmers/me', {
         token,
         method: 'PATCH',
-        body: JSON.stringify({ name: name.trim(), district: district.trim() }),
+        body: JSON.stringify({ name: name.trim(), district: district.trim(), preferredLanguage }),
       });
       setProfile(updated);
       setName(updated.name || '');
@@ -68,49 +73,50 @@ export default function ProfileScreen({ token, onSignOut, onProfileUpdated }) {
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={styles.eyebrow}>YOUR ACCOUNT</Text>
-      <Text style={styles.heading}>Profile</Text>
-      <Text style={styles.subtitle}>Keep your farm details up to date.</Text>
+      <Text style={styles.eyebrow}>{t('YOUR ACCOUNT')}</Text>
+      <Text style={styles.heading}>{t('Profile')}</Text>
+      <Text style={styles.subtitle}>{t('Keep your farm details up to date.')}</Text>
 
       {loading ? (
-        <View style={styles.loading}><ActivityIndicator color={COLORS.green} /><Text style={styles.loadingText}>Loading profile…</Text></View>
+        <View style={styles.loading}><ActivityIndicator color={COLORS.green} /><Text style={styles.loadingText}>{t('Loading profile…')}</Text></View>
       ) : !profile ? (
         <View style={styles.unavailable}>
-          <Text style={styles.unavailableTitle}>Profile unavailable</Text>
-          <Text style={styles.helper}>{error}</Text>
+          <Text style={styles.unavailableTitle}>{t('Profile unavailable')}</Text>
+          <Text style={styles.helper}>{t(error)}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={() => setReloadIndex((index) => index + 1)} accessibilityRole="button">
-            <Text style={styles.retryText}>Try again</Text>
+            <Text style={styles.retryText}>{t('Try again')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.card}>
           <View style={styles.avatar}><Text style={styles.avatarText}>{(profile.name || 'F')[0].toUpperCase()}</Text></View>
-          <Text style={styles.fieldLabel}>Name</Text>
-          <TextInput accessibilityLabel="Name" style={styles.input} value={name} maxLength={100} editable={!saving}
-            onChangeText={(text) => { setName(text); setSaved(false); }} autoCapitalize="words" placeholder="Your name" placeholderTextColor="#93A095" />
+          <Text style={styles.fieldLabel}>{t('Name')}</Text>
+          <TextInput accessibilityLabel={t('Name')} style={styles.input} value={name} maxLength={100} editable={!saving}
+            onChangeText={(text) => { setName(text); setSaved(false); }} autoCapitalize="words" placeholder={t('Your name')} placeholderTextColor="#93A095" />
 
-          <Text style={styles.fieldLabel}>Phone number</Text>
-          <TextInput accessibilityLabel="Phone number" style={[styles.input, styles.readOnly]} value={profile.phone || ''} editable={false} />
-          <Text style={styles.helper}>Your phone number is used to sign in.</Text>
+          <Text style={styles.fieldLabel}>{t('Phone number')}</Text>
+          <TextInput accessibilityLabel={t('Phone number')} style={[styles.input, styles.readOnly]} value={profile.phone || ''} editable={false} />
+          <Text style={styles.helper}>{t('Your phone number is used to sign in.')}</Text>
 
-          <Text style={styles.fieldLabel}>District</Text>
-          <TextInput accessibilityLabel="District" style={styles.input} value={district} maxLength={100} editable={!saving}
-            onChangeText={(text) => { setDistrict(text); setSaved(false); }} autoCapitalize="words" placeholder="Add your district" placeholderTextColor="#93A095" />
+          <Text style={styles.fieldLabel}>{t('District')}</Text>
+          <TextInput accessibilityLabel={t('District')} style={styles.input} value={district} maxLength={100} editable={!saving}
+            onChangeText={(text) => { setDistrict(text); setSaved(false); }} autoCapitalize="words" placeholder={t('Add your district')} placeholderTextColor="#93A095" />
 
-          <Text style={styles.fieldLabel}>Language</Text>
-          <View style={[styles.input, styles.languageRow]}><Text style={styles.languageText}>English</Text><Text style={styles.languageBadge}>CURRENT</Text></View>
+          <Text style={styles.fieldLabel}>{t('Language')}</Text>
+          <LanguagePicker value={preferredLanguage} disabled={saving}
+            onChange={code => { setPreferredLanguage(code); setSaved(false); }} />
 
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          {saved && <Text style={styles.success}>Profile saved.</Text>}
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{t(error)}</Text>}
+          {saved && <Text style={styles.success}>{t('Profile saved.')}</Text>}
 
           <TouchableOpacity style={[styles.saveButton, saving && styles.disabled]} onPress={save} disabled={saving} accessibilityRole="button">
-            {saving ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveButtonText}>Save changes</Text>}
+            {saving ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveButtonText}>{t('Save changes')}</Text>}
           </TouchableOpacity>
         </View>
       )}
 
       <TouchableOpacity style={styles.signOutButton} onPress={onSignOut} accessibilityRole="button">
-        <Text style={styles.signOutText}>Sign out</Text>
+        <Text style={styles.signOutText}>{t('Sign out')}</Text>
       </TouchableOpacity>
     </ScrollView>
   );
@@ -129,9 +135,6 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: COLORS.line, backgroundColor: '#FBFCF9', paddingHorizontal: 13, color: COLORS.ink, fontSize: 14, justifyContent: 'center' },
   readOnly: { color: '#839186', backgroundColor: '#F0F3EE' },
   helper: { color: COLORS.muted, fontSize: 11, lineHeight: 17, marginTop: 5 },
-  languageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  languageText: { color: COLORS.ink, fontSize: 14 },
-  languageBadge: { color: COLORS.green, fontSize: 9, fontWeight: '800', letterSpacing: 0.6 },
   error: { color: COLORS.error, fontSize: 12, marginTop: 13, lineHeight: 17 },
   success: { color: COLORS.green, fontSize: 12, marginTop: 13, fontWeight: '700' },
   saveButton: { minHeight: 49, borderRadius: 13, backgroundColor: COLORS.green, alignItems: 'center', justifyContent: 'center', marginTop: 20 },
