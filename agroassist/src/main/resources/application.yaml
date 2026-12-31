@@ -58,6 +58,15 @@ services:
     top-k: ${RAG_TOP_K:5}
     minimum-score: ${RAG_MINIMUM_RELEVANCE_SCORE:0.45}
     vector-dimensions: ${RAG_VECTOR_DIMENSIONS:384}
+  llm:
+    provider: ${LLM_PROVIDER:auto}
+    gemini-fallback: ${LLM_GEMINI_FALLBACK:true}
+  groq:
+    api-key: ${GROQ_API_KEY:}
+    model: ${GROQ_MODEL:openai/gpt-oss-120b}
+    base-url: ${GROQ_API_BASE_URL:https://api.groq.com/openai/v1}
+    connect-timeout: ${GROQ_CONNECT_TIMEOUT:15s}
+    read-timeout: ${GROQ_READ_TIMEOUT:90s}
   gemini:
     api-key: ${GEMINI_API_KEY:}
     model: ${GEMINI_MODEL:gemini-3.6-flash}

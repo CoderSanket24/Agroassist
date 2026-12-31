@@ -6,8 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
@@ -50,14 +51,19 @@ class AdvisoryComparisonIT {
         Path root = Path.of("../evaluation/runs", run);
         var settings = JSON.readTree(root.resolve("settings.json").toFile());
         var cases = JSON.readTree(root.resolve("cases.json").toFile());
-        String apiKey = env.get("GEMINI_API_KEY");
-        if (apiKey == null || apiKey.isBlank()) throw new IllegalStateException("Set GEMINI_API_KEY first");
-        var gemini = new GeminiAnswerClient(JSON, apiKey, settings.path("model").asString(),
-                "https://generativelanguage.googleapis.com/v1beta/models",
+        var provider = AdvisoryModelConfig.Provider.valueOf(
+                settings.path("provider").asString().toUpperCase(Locale.ROOT));
+        String apiKey = env.get(provider + "_API_KEY");
+        if (apiKey == null || apiKey.isBlank()) throw new IllegalStateException("Missing API key for " + provider);
+        boolean groq = provider == AdvisoryModelConfig.Provider.GROQ;
+        var transport = AdvisoryModelConfig.model(provider, settings.path("model").asString(), apiKey,
+                groq ? "https://api.groq.com/openai/v1" : "https://generativelanguage.googleapis.com/v1beta/models",
                 Duration.ofSeconds(15), Duration.ofSeconds(90));
+        // A benchmark must never substitute a different provider on failures.
+        var client = new AdvisoryAnswerClient(JSON, transport, null);
         try (var model = CachedModel.open()) {
             var search = new PublicSummarySearch(model, settings.path("topK").asInt());
-            var advisory = new AdvisoryService(search, gemini, settings.path("minimumScore").asDouble());
+            var advisory = new AdvisoryService(search, client, settings.path("minimumScore").asDouble());
             int index = 0;
             for (var item : cases) {
                 String id = item.path("id").asString();
@@ -74,7 +80,7 @@ class AdvisoryComparisonIT {
                     long start = System.nanoTime();
                     try {
                         if (mode.equals("llm")) {
-                            var result = gemini.requestAdvisory(BASELINE, baselinePrompt(input));
+                            var result = client.requestAdvisory(BASELINE, baselinePrompt(input));
                             output.put("answer", result.answer());
                             output.put("why", result.whyThisAdvice());
                             output.put("needsMoreContext", result.needsMoreContext());
@@ -91,7 +97,7 @@ class AdvisoryComparisonIT {
                     } catch (ResponseStatusException failure) {
                         // Logs, response bodies and provider URLs can contain sensitive details.
                         String error = failure.getCause() instanceof RestClientResponseException cause
-                                ? "Gemini HTTP " + cause.getStatusCode().value()
+                                ? provider + " HTTP " + cause.getStatusCode().value()
                                 : "Advisory HTTP " + failure.getStatusCode().value();
                         output.put("error", error);
                     }
@@ -100,11 +106,11 @@ class AdvisoryComparisonIT {
                     JSON.writeValue(temp.toFile(), output);
                     Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
                     System.out.println("Comparison " + id + " " + mode + " " + output.getOrDefault("error", "OK"));
-                    if (List.of("Gemini HTTP 429", "Gemini HTTP 401", "Gemini HTTP 403")
-                            .contains(output.getOrDefault("error", ""))) {
+                    if (List.of(429, 401, 403, 400, 404).stream()
+                            .anyMatch(code -> (provider + " HTTP " + code).equals(output.get("error")))) {
                         throw new IllegalStateException("Provider quota or authentication error. Resume this run later.");
                     }
-                    Thread.sleep(4000);
+                    Thread.sleep(groq ? 12000 : 4000);
                 }
             }
         }

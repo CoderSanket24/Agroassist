@@ -51,7 +51,7 @@ Read or update the authenticated farmer's name, district, preferred language, an
 
 Requires a bearer token. The `language` field is optional and defaults to `en`. The server embeds the question with the supplied crop and growth stage using the ingestion model. Atlas filters by crop where provided. Soil test and Soil Health Card queries use the soil-testing topic across crops. The service excludes ineligible PDF pages, checks seasonal and district restrictions against supplied context, and selects up to `RAG_TOP_K` passages. It reserves drought contingency summaries for related questions.
 
-If no passage meets the configured relevance threshold, the server skips generation. If Gemini returns no citations or any unknown chunk ID, the server withholds its answer. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
+If no passage meets the configured relevance threshold, the server skips generation. If the selected model returns no citations or any unknown chunk ID, the server withholds its answer. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
 
 For both advisory and disease responses, `summary: true` identifies a paraphrase in `excerpt` and `url` links to the original PDF page. Otherwise the excerpt contains source text with normalized formatting. Locally supplied sources may omit the URL.
 
@@ -152,7 +152,7 @@ Example response (`200 OK`):
 
 Requires a bearer token. Send `multipart/form-data` with `image` (required, JPEG/PNG/WebP, up to 10 MB), `crop` (required), and optional `growthStage`, `season`, and `district`. The supported crop list is returned in the validation error for an unsupported crop. The service accepts `maize` as `corn`, `bell pepper` as `pepper`, and `chili` as `chilli`.
 
-Spring Boot forwards the validated image to the local FastAPI YOLO service. Disease-management advice is generated in English by the existing RAG advisory flow only when the image prediction is confident enough. The detection is still returned when Atlas/Gemini advice is unavailable or the knowledge base lacks supporting evidence.
+Spring Boot forwards the validated image to the local FastAPI YOLO service. Disease-management advice is generated in English by the existing RAG advisory flow only when the image prediction is confident enough. The detection is still returned when Atlas or the selected model is unavailable or the knowledge base lacks supporting evidence.
 
 Example detected response (`200 OK`):
 

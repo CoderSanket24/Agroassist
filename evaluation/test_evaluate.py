@@ -52,6 +52,48 @@ class EvaluationTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 prepare(path, self.cases, {**config, "model": "changed"})
 
+    def test_auto_selection_and_endpoint_validation(self):
+        keys = {"GROQ_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}
+        config = settings(keys)
+        self.assertEqual("groq", config["provider"])
+        self.assertEqual("openai/gpt-oss-120b", config["model"])
+        self.assertNotIn("test-groq", str(config))
+        self.assertNotIn("test-gemini", str(config))
+        self.assertEqual(settings({}), settings({**keys, "LLM_PROVIDER": "gemini"}))
+        with self.assertRaisesRegex(ValueError, "official"):
+            settings({**keys, "GROQ_API_BASE_URL": "https://example.test"})
+        with self.assertRaisesRegex(ValueError, "model name"):
+            settings({**keys, "GROQ_MODEL": "untrusted/provider/model"})
+
+    def test_provider_labels_include_older_gemini_reports(self):
+        config = dict(settings({}), startedAt="2026-01-01")
+        del config["provider"]
+        self.assertIn("Gemini with RAG", markdown(self.score(), config, self.cases, self.rows))
+        groq = dict(settings({"LLM_PROVIDER": "groq"}), startedAt="2026-01-01")
+        report_text = markdown(self.score(), groq, self.cases, self.rows)
+        self.assertIn("Groq with RAG", report_text)
+        self.assertNotIn("Gemini", report_text)
+
+    @patch("builtins.print")
+    @patch.dict(os.environ, {"GROQ_API_KEY": "test-groq", "GEMINI_API_KEY": "test-gemini"}, clear=True)
+    @patch.dict(sys.modules, {"dotenv": types.SimpleNamespace(dotenv_values=lambda *_: {})})
+    @patch("evaluate.subprocess.Popen")
+    def test_resume_pins_one_provider_and_excludes_the_other_key(self, popen, _):
+        popen.return_value.__enter__.return_value.wait.return_value = 1
+        for provider, other in (("groq", "gemini"), ("gemini", "groq")):
+            with self.subTest(provider=provider), tempfile.TemporaryDirectory() as temp:
+                folder = Path(temp) / "pilot"
+                prepare(folder, load(HERE / "cases.json")[:1], settings({"LLM_PROVIDER": provider}))
+                with self.assertRaisesRegex(ValueError, "Inputs have changed"):
+                    run(folder, 1, other)
+                popen.assert_not_called()
+                with self.assertRaisesRegex(ValueError, "interrupted"):
+                    run(folder, 1)
+                env = popen.call_args.kwargs["env"]
+                self.assertEqual("test-" + provider, env[provider.upper() + "_API_KEY"])
+                self.assertNotIn(other.upper() + "_API_KEY", env)
+                popen.reset_mock()
+
     def test_abstentions_and_flags_have_different_denominators(self):
         self.rows["rice-nursery.llm"].update(verdict="incorrect", hallucination="yes", unsupported="yes")
         summary = self.score()

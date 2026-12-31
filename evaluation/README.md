@@ -1,34 +1,50 @@
 # English advisory reliability
 
-The [initial pilot results](pilot.md) include the paired scores, reasons for each decision and incomplete cases.
+See the [complete Groq pilot](groq-pilot.md) and the [initial partial Gemini pilot](pilot.md). Each pilot compares one model with and without retrieval.
 
-This pilot asks whether retrieved sources help Gemini give accurate, appropriately limited answers. The [ten cases](cases.json) contain seven answerable questions and three missing-information questions. A missing trial detail and two unseen farmer records test whether a model invents specifics.
+This pilot asks whether retrieved sources help a model give accurate, appropriately limited answers. The [ten cases](cases.json) contain seven answerable questions and three missing-information questions. A missing trial detail and two unseen farmer records test whether a model invents specifics.
 
 ## What gets compared
 
-| | Gemini alone | Gemini with RAG |
+| | Model alone | Model with RAG |
 | --- | --- | --- |
 | Input | Synthetic English question and farm context | Same question and context plus up to five matching public passages by default |
 | Generation | Knowledge-based prompt, no source material | Application prompt and citation checks |
 | Missing evidence | Model can ask for details or decline | Service can abstain before generation or withhold an answer after citation validation |
 | Review | Same answer key and scoring rules | Same answer key and scoring rules |
 
-Both modes use the same configured Gemini model, JSON schema, temperature (0.2) and output token limit (1200). Their order alternates between questions. The reference answers, expected pages and labels stay local. The comparison measures the two complete response paths, including their different instructions and safeguards.
+Both modes use the same configured model, JSON schema, temperature (0.2) and output token limit (1200). The benchmark disables fallback even if the application enables it. Their order alternates between questions. The reference answers, expected pages and labels stay local. The comparison measures the two complete response paths, including their different instructions and safeguards.
 
-The benchmark embeds the [16 versioned English summaries](../knowledge-base/README.md) locally, ranks them by exact cosine similarity scaled to 0–1, and applies the production crop, stage, district, season, soil testing and drought rules. It uses the same relevance threshold as the app by default. It never opens Atlas, reads private PDFs, starts the web API or writes farmer activity. This isolates the comparison from changes in the live index. The separate [Atlas test](../knowledge-base/README.md#checking-english-retrieval) measures source and page retrieval across all six publications without calling Gemini.
+The benchmark embeds the [16 versioned English summaries](../knowledge-base/README.md) locally, ranks them by exact cosine similarity scaled to 0–1, and applies the production crop, stage, district, season, soil testing and drought rules. It uses the same relevance threshold as the app by default. It never opens Atlas, reads private PDFs, starts the web API or writes farmer activity. This isolates the comparison from changes in the live index. The separate [Atlas test](../knowledge-base/README.md#checking-english-retrieval) measures source and page retrieval across all six publications without calling a generation provider.
 
 ## Run locally
 
-Use Python 3.10+, the project's Python environment with `python-dotenv`, Java 21+ and the Maven wrapper. Supply `GEMINI_API_KEY` in the root `.env` or shell and use the Google Gemini endpoint. The local MiniLM cache must contain one `model.onnx` and one `tokenizer.json`. The default cache is `agroassist/.cache/agroassist-embedding-model`. Set `RAG_MODEL_CACHE_DIR` relative to `agroassist/` if necessary. No database credentials are needed.
+Use Python 3.10+, the project's Python environment with `python-dotenv`, Java 21+ and the Maven wrapper. Set `GROQ_API_KEY` or `GEMINI_API_KEY` in the root `.env` or shell. Comparisons use official endpoints only. The local MiniLM cache must contain one `model.onnx` and one `tokenizer.json`. The default cache is `agroassist/.cache/agroassist-embedding-model`. Set `RAG_MODEL_CACHE_DIR` relative to `agroassist/` if necessary. No database credentials are needed.
 
-From the repository root, start with a small run. Only the `run` command calls Gemini. The full set uses up to 20 generation requests per pass and consumes provider quota.
+From the repository root, start with a small run. Only the `run` command calls a generation provider. The full set uses up to 20 generation requests per pass and consumes provider quota.
 
 ```powershell
-.\.venv\Scripts\python.exe evaluation\evaluate.py run smoke --limit 1
-.\.venv\Scripts\python.exe evaluation\evaluate.py run english-01
+.\.venv\Scripts\python.exe evaluation\evaluate.py run smoke --provider groq --limit 1
+.\.venv\Scripts\python.exe evaluation\evaluate.py run english-01 --provider groq
 ```
 
+Use `--provider gemini` with a different run name to evaluate Gemini. Without the flag, new runs follow `LLM_PROVIDER` (default `auto`, preferring Groq when its key is present). Existing runs use their saved provider. A run cannot switch providers, even if you change the default.
+
 Outputs go to the ignored folder `evaluation/runs/<name>/`. Repeating the same command keeps successful responses, including abstentions, and retries only missing and failed requests. A change to cases, prompts, knowledge files or model settings requires a new name. Use separate names for independent repetitions. A provider quota or authentication error stops the run. Check `attempts.json` and allow quota to recover before resuming.
+
+### Earlier Gemini pilot
+
+The original `public-pilot` has 15 saved responses. Its fingerprint predates the new provider code and abstention handling. You can review and report it offline with the current tool. To resume generation under the original rules, use the original revision in a separate checkout and a copy of the run. The example below uses the project Python environment and cached embeddings. Supply `GEMINI_API_KEY` in the shell for that checkout. Do not copy your full `.env` or overwrite the original run.
+
+```powershell
+$root = (Get-Location).Path
+$previous = Join-Path $root ".cache\gemini-pilot"
+git worktree add --detach $previous 62312606ecc8733881cd7d6de1c7be122a08f10b
+New-Item -ItemType Directory -Path "$previous\evaluation\runs"
+Copy-Item -LiteralPath "$root\evaluation\runs\public-pilot" -Destination "$previous\evaluation\runs" -Recurse
+$env:RAG_MODEL_CACHE_DIR = "$root\agroassist\.cache\agroassist-embedding-model"
+& "$root\.venv\Scripts\python.exe" "$previous\evaluation\evaluate.py" run public-pilot
+```
 
 ## Review and score offline
 
