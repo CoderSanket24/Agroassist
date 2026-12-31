@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
+  Keyboard,
   Linking,
   Platform,
   ScrollView,
@@ -15,6 +17,7 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import { apiRequest } from '../api/client';
 import { appendTranscript, createAnswerReader, DEFAULT_ENGLISH, englishLocale } from '../advisory/voice.mjs';
 import { plainText } from '../advisory/plainText.mjs';
+import RecentQuestions, { entryDetails } from '../advisory/RecentQuestions';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
 const CONTEXT_FIELDS = [
@@ -24,11 +27,17 @@ const CONTEXT_FIELDS = [
   { key: 'district', label: 'District', placeholder: 'e.g. Nashik', maxLength: 100 },
 ];
 
-export default function AdvisoryScreen({ token }) {
+const EMPTY_CONTEXT = { crop: '', growthStage: '', season: '', district: '' };
+
+export default function AdvisoryScreen({ token, history }) {
   const [question, setQuestion] = useState('');
-  const [context, setContext] = useState({ crop: '', growthStage: '', season: '', district: '' });
+  const [context, setContext] = useState(EMPTY_CONTEXT);
   const [showContext, setShowContext] = useState(false);
-  const [response, setResponse] = useState(null);
+  const [currentResponse, setResponse] = useState(null);
+  const [savedEntry, setSavedEntry] = useState(null);
+  const response = savedEntry?.response ?? currentResponse;
+  const scroll = useRef(null);
+  const historyTop = useRef(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [speaking, setSpeaking] = useState(false);
@@ -43,6 +52,8 @@ export default function AdvisoryScreen({ token }) {
   const mountedRef = useRef(true);
   const voiceBaseRef = useRef('');
   const voiceBusy = listening || preparingVoice;
+
+  useEffect(() => { history?.load(); }, [history]);
 
   useSpeechRecognitionEvent('start', () => {
     if (!mountedRef.current) return;
@@ -201,15 +212,19 @@ export default function AdvisoryScreen({ token }) {
           ...(Object.keys(farmContext).length ? { context: farmContext } : {}),
         }),
       });
-      setResponse({ ...result, answer: plainText(result.answer), whyThisAdvice: plainText(result.whyThisAdvice) });
+      const answer = { ...result, answer: plainText(result.answer), whyThisAdvice: plainText(result.whyThisAdvice) };
+      // Save even if the farmer switched tabs while the answer was being generated.
+      history?.add(trimmedQuestion, farmContext, answer);
+      if (mountedRef.current) setResponse(answer);
     } catch (requestError) {
+      if (!mountedRef.current) return;
       if (requestError.status === 503 || requestError.status === 502) {
         setError('Farming advice is temporarily unavailable. Your question is still here. Try again later.');
       } else {
         setError(requestError.message || 'The advisory could not be generated. Try again.');
       }
     } finally {
-      setBusy(false);
+      if (mountedRef.current) setBusy(false);
     }
   }
 
@@ -238,12 +253,48 @@ export default function AdvisoryScreen({ token }) {
     setContext((current) => ({ ...current, [key]: value }));
   }
 
+  function showSaved(entry) {
+    Keyboard.dismiss();
+    reader.stop();
+    setSpeaking(false);
+    setPlaybackError('');
+    setError('');
+    setSavedEntry(entry);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }
+
+  function reuseQuestion() {
+    setQuestion(savedEntry.question);
+    setContext({ ...EMPTY_CONTEXT, ...savedEntry.context });
+    setShowContext(Object.keys(savedEntry.context).length > 0);
+    setVoiceStatus('');
+    setResponse(null);
+    showSaved(null);
+  }
+
+  useEffect(() => {
+    if (!savedEntry || Platform.OS !== 'android') return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      showSaved(null);
+      return true;
+    });
+    return () => back.remove();
+  }, [savedEntry]);
+
   const confidence = response?.confidence;
 
-  return (
-    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+  const form = (
+    <>
       <Text style={styles.eyebrow}>SOURCE-GROUNDED FARMING HELP</Text>
-      <Text style={styles.heading}>Ask an advisor</Text>
+      <View style={styles.savedActions}>
+        <Text style={styles.heading}>Ask an advisor</Text>
+        {!!history && (
+          <TouchableOpacity accessibilityRole="button" style={styles.historyButton} accessibilityLabel="Jump to recent questions"
+            onPress={() => scroll.current?.scrollTo({ y: historyTop.current, animated: true })}>
+            <Text style={styles.historyLink}>Recent ↓</Text>
+          </TouchableOpacity>
+        )}
+      </View>
       <Text style={styles.subtitle}>Get an English answer grounded in your agricultural knowledge sources.</Text>
 
       <View style={styles.formCard}>
@@ -338,6 +389,27 @@ export default function AdvisoryScreen({ token }) {
           {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>Find grounded advice  →</Text>}
         </TouchableOpacity>
       </View>
+    </>
+  );
+
+  return (
+    <ScrollView ref={scroll} style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {savedEntry ? (
+        <View>
+          <View style={styles.savedActions}>
+            <TouchableOpacity accessibilityRole="button" style={styles.historyButton} onPress={() => showSaved(null)}>
+              <Text style={styles.historyLink}>‹ Back to Ask</Text>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="button" style={styles.historyButton} onPress={reuseQuestion}>
+              <Text style={styles.historyLink}>Use question</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.eyebrow}>SAVED ANSWER</Text>
+          <Text accessibilityRole="header" style={styles.savedQuestion}>{savedEntry.question}</Text>
+          <Text style={styles.savedDate}>{entryDetails(savedEntry)}</Text>
+          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        </View>
+      ) : form}
 
       {busy && (
         <View style={styles.waitCard}>
@@ -422,6 +494,10 @@ export default function AdvisoryScreen({ token }) {
           <Text style={styles.disclaimer}>Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.</Text>
         </View>
       )}
+      {!!history && !savedEntry && (
+        <RecentQuestions history={history} onOpen={showSaved} disabled={busy || voiceBusy || downloading}
+          onLayout={event => { historyTop.current = event.nativeEvent.layout.y; }} />
+      )}
     </ScrollView>
   );
 }
@@ -438,7 +514,12 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: COLORS.paper },
   content: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 32 },
   eyebrow: { color: COLORS.green, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  heading: { color: COLORS.ink, fontSize: 29, fontWeight: '800', letterSpacing: -0.5, marginTop: 7 },
+  heading: { flex: 1, color: COLORS.ink, fontSize: 29, fontWeight: '800', letterSpacing: -0.5, marginTop: 7 },
+  savedActions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  historyButton: { minHeight: 44, justifyContent: 'center' },
+  historyLink: { fontSize: 13, fontWeight: '700', color: COLORS.green },
+  savedQuestion: { fontSize: 21, lineHeight: 28, fontWeight: '800', color: COLORS.ink, marginTop: 8 },
+  savedDate: { fontSize: 12, lineHeight: 18, color: '#526657', marginTop: 6 },
   subtitle: { color: COLORS.muted, fontSize: 13, lineHeight: 19, marginTop: 5, marginBottom: 18 },
   formCard: { backgroundColor: COLORS.white, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: COLORS.line },
   inputHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
