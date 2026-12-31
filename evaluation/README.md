@@ -1,4 +1,8 @@
-# English advisory reliability
+# Advisory reliability
+
+For Hindi, Marathi, Marathi-English and Romanized Marathi, see [multilingual checks](multilingual.md).
+
+## English pilot
 
 See the [complete Groq pilot](groq-pilot.md) and the [initial partial Gemini pilot](pilot.md). Each pilot compares one model with and without retrieval.
 

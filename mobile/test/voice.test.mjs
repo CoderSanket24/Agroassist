@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendTranscript, createAnswerReader, englishLocale, splitForSpeech } from '../src/advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, englishLocale, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
 import { plainText } from '../src/advisory/plainText.mjs';
 
 test('removes bold formatting from spoken and displayed advice without changing the content', () => {
@@ -59,4 +59,32 @@ test('late callbacks cannot resume playback or interrupt the next answer after S
   assert.equal(calls.length, 2);
   calls[1].onError();
   assert.ok(failed);
+});
+
+test('Hindi and Marathi use their own offline locales even with English installed', () => {
+  assert.equal(speechLocale('hi', ['en-US', 'hi_IN']), 'hi-IN');
+  assert.equal(speechLocale('mr', ['en-US']), 'mr-IN');
+  assert.equal(speechLocale('mr', ['mr', 'mr-IN']), 'mr-IN');
+});
+
+test('reader uses the answer language and reports a missing regional voice', async () => {
+  const calls = [];
+  const reader = createAnswerReader({
+    getAvailableVoicesAsync: async () => [{ language: 'mr_IN' }, { language: 'en-IN' }],
+    speak: (_, options) => calls.push(options.language),
+  });
+  await reader.read('मराठी', assert.fail, assert.fail, 'mr');
+  await reader.read('हिन्दी', assert.fail, () => calls.push('unavailable'), 'hi');
+  assert.deepEqual(calls, ['mr-IN', 'unavailable']);
+});
+
+test('a stopped voice lookup cannot start reading an old answer', async () => {
+  const reader = createAnswerReader({
+    getAvailableVoicesAsync: async () => [],
+    stop: async () => {},
+    speak: assert.fail,
+  });
+  const pending = reader.read('मराठी', assert.fail, assert.fail, 'mr');
+  await reader.stop();
+  await pending;
 });

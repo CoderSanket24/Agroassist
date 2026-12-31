@@ -1,4 +1,4 @@
-"""Run the opt-in English comparison and score reviewed answers."""
+"""Run the opt-in advisory comparison and score reviewed answers."""
 from __future__ import annotations
 
 import argparse
@@ -84,8 +84,10 @@ def settings(env):
         raise ValueError("Check vector dimensions and top K")
     # Prevent accidental mixing after changing the benchmark, prompts or local knowledge files.
     files = [ROOT / "knowledge-base/sources.json", HERE / "cases.json"]
+    files.append(SPRING / "src/main/resources/summary-translations.json")
     files.extend(sorted((ROOT / "knowledge-base/documents").glob("*.json")))
-    for tree, names in [("main", ["AdvisoryService", "AtlasVectorSearchService", "AdvisoryAnswerClient",
+    for tree, names in [("main", ["AdvisoryService", "MultilingualQueries", "RegionalEvidence",
+                                  "AtlasVectorSearchService", "AdvisoryAnswerClient",
                                   "AdvisoryModelConfig", provider.title() + "AnswerClient"]),
                         ("test", ["AdvisoryComparisonIT", "PublicSummarySearch", "CachedModel"])]:
         directory = SPRING / "src" / tree / "java/com/codersanket/agroassist/service"
@@ -107,7 +109,21 @@ def prepare(folder, cases, config):
     save(folder / "settings.json", {**config, "startedAt": datetime.now(timezone.utc).isoformat()})
 
 
-def run(folder, limit, provider=None):
+def variant_cases(variant):
+    cases = load(HERE / "cases.json")
+    if variant == "en":
+        return cases
+    if variant not in ("hi", "mr", "mixed", "roman"):
+        raise ValueError("Unknown language variant")
+    translated = load(HERE / "multilingual-cases.json")
+    if [r["id"] for r in cases] != [r["id"] for r in translated]:
+        raise ValueError("Translations must match the English case IDs")
+    # All variants share the same evidence and expected behaviour.
+    return [{**case, "question": row[variant]["question"], "context": row[variant]["context"],
+             "language": "hi" if variant == "hi" else "mr"} for case, row in zip(cases, translated)]
+
+
+def run(folder, limit, provider=None, variant="en"):
     from dotenv import dotenv_values
 
     values = {k: v for k, v in dotenv_values(ROOT / ".env").items()
@@ -125,7 +141,9 @@ def run(folder, limit, provider=None):
     for other in PROVIDERS:
         if other != config["provider"]:
             env.pop(other.upper() + "_API_KEY", None)
-    cases = load(HERE / "cases.json")
+    cases = variant_cases(variant)
+    if variant != "en":
+        config["variant"] = variant
     validate_cases(cases)
     if limit is not None and not 1 <= limit <= len(cases):
         raise ValueError("Limit must be between 1 and the case count")
@@ -200,6 +218,7 @@ def main():
     collect = actions.add_parser("run", help="Compare a single provider with and without public summaries")
     collect.add_argument("name")
     collect.add_argument("--provider", choices=PROVIDERS, help="Pin the provider for both modes")
+    collect.add_argument("--variant", choices=("en", "hi", "mr", "mixed", "roman"), default="en")
     collect.add_argument("--limit", type=int, help="Use just the first N cases")
     actions.add_parser("review", help="Prepare the offline review worksheet").add_argument("name")
     actions.add_parser("report", help="Score matched reviewed cases offline").add_argument("name")
@@ -208,7 +227,7 @@ def main():
         parser.error("Use letters, digits, hyphens and underscores in a run name")
     folder = RUNS / args.name
     if args.action == "run":
-        run(folder, args.limit, args.provider)
+        run(folder, args.limit, args.provider, args.variant)
     elif args.action == "review":
         review(folder)
     else:

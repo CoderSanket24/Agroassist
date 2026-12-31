@@ -42,6 +42,29 @@ class FarmerWorkflowTest {
     @MockitoBean DiseaseDetectionService disease;
 
     @Test
+    void languageSurvivesLoginAndRoutesDiseaseAdvice() throws Exception {
+        var request = new FarmerRegisterRequest("Farmer", "9100000005", UUID.randomUUID().toString(), null, "hi");
+        var result = http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(request)))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.preferredLanguage").value("hi")).andReturn();
+        String token = "Bearer " + json.readValue(result.getResponse().getContentAsByteArray(), AuthResponse.class).accessToken();
+        http.perform(patch("/api/v1/farmers/me").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"preferredLanguage\":\"mr\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.preferredLanguage").value("mr"));
+        http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsBytes(java.util.Map.of("phone", request.phone(), "password", request.password()))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.preferredLanguage").value("mr"));
+        when(disease.detect(eq("tomato"), any(), any(), any(), any(), eq("mr"))).thenReturn(new DetectionRecord(
+                UUID.randomUUID(), "not_detected", "tomato", null, "Retake the photo", "not_applicable", null, null));
+        http.perform(multipart("/api/v1/disease/detections").file("image", new byte[]{1})
+                        .param("crop", "tomato").param("language", "mr").header("Authorization", token))
+                .andExpect(status().isOk());
+        http.perform(multipart("/api/v1/disease/detections").file("image", new byte[]{1})
+                        .param("crop", "tomato").param("language", "unsupported").header("Authorization", token))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void profileChangesAppearOnHomeAndStayPrivate() throws Exception {
         String first = register("9100000001");
         String second = register("9100000002");
@@ -81,7 +104,7 @@ class FarmerWorkflowTest {
                 new WeatherForecastResponse.Location("Pune", "IN", 18.5, 73.8),
                 new WeatherForecastResponse.CurrentConditions("2026-01-01T00:00:00Z", 25, 26, 70, "Clouds",
                         "Cloudy", 803, 2), List.of(), List.of(), "2026-01-01T00:00:00Z", "OpenWeatherMap"));
-        when(disease.detect(eq("tomato"), any(), any(), any(), any())).thenReturn(new DetectionRecord(
+        when(disease.detect(eq("tomato"), any(), any(), any(), any(), eq("en"))).thenReturn(new DetectionRecord(
                 UUID.randomUUID(), "not_detected", "tomato", null, "Retake the photo", "not_applicable", null, null));
 
         String query = """

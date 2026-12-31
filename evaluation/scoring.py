@@ -137,7 +137,9 @@ def markdown(report, settings, cases, reviews):
         "unsupported": "Claims beyond the reference among decided reviews",
         "unsupported_uncertain": "Uncertain support labels",
     }
-    lines = ["# English advisory comparison", "",
+    variant = {"en": "English", "hi": "Hindi", "mr": "Marathi", "mixed": "Marathi-English",
+               "roman": "Romanized Marathi"}[settings.get("variant", "en")]
+    lines = [f"# {variant} advisory comparison", "",
              f"Model `{settings['model']}` · {settings['startedAt'][:10]} · {settings['retrieval']}", "",
              f"Embedding `{settings['embedding']}` · top {settings['topK']} · threshold {settings['minimumScore']}", "",
              f"**{report['paired']} of {report['planned']} questions** have two reviewed responses. "

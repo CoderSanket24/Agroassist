@@ -10,5 +10,6 @@ public record AdvisoryResponse(
         AdvisoryConfidence confidence,
         String whyThisAdvice,
         List<AdvisoryCitation> citations,
-        boolean needsMoreContext) {
+        boolean needsMoreContext,
+        boolean sourceOnly) {
 }

@@ -23,7 +23,7 @@ See [the architecture](docs/architecture.md) and [API contracts](docs/api-contra
 3. From `agroassist/`, run `.\mvnw.cmd spring-boot:run` on Windows or `./mvnw spring-boot:run` on macOS/Linux with Java 21 or later. The application launcher loads the root `.env` as Java properties. Use unquoted `KEY=value` lines. Shell variables take precedence. Restart Spring Boot after changes.
 4. Run the FastAPI vision service using [`agroassist-vision-service/README.md`](agroassist-vision-service/README.md). Its two YOLO model weights must be present locally; they are intentionally excluded from Git.
 
-See the [mobile setup and English MVP checks](mobile/README.md) to install the Android development build and exercise the farmer workflows.
+See the [mobile setup and language checks](mobile/README.md) to install the Android development build and exercise the farmer workflows.
 
 ## Choosing an advisory provider
 
@@ -41,12 +41,18 @@ With `LLM_GEMINI_FALLBACK=true` (default) and a Gemini key, the backend can send
 
 The [knowledge base](knowledge-base/README.md) includes English summaries linked to pages in four agricultural publications and reviewed page maps for two locally supplied disease PDFs. The ingestion utility supports those summaries, PDF, Markdown and text sources. Existing installations can refresh PDF tags without replacing vectors. The Spring Boot advisory endpoint uses the same embedding model as ingestion, checks crop, season and district context, and asks the selected model for a cited answer.
 
+## Multilingual advisories
+
+Choose English, हिन्दी or मराठी under **Profile**. **Ask** can override the response and voice input language for one session. Marathi-English and Romanized Marathi questions keep their original wording. Local vocabulary, a selective search retry and translated public summaries work with the existing 384-dimensional index. No new API key, model download on the server or document ingestion is needed.
+
+See the [retrieval results and evaluation steps](evaluation/multilingual.md) and [phone checks](mobile/README.md#language-checks). Speech availability depends on the phone. Hosted generation, Atlas and weather still have their existing quotas.
+
 ## English reliability evaluation
 
 The [comparison guide](evaluation/README.md) explains how to run the ten English questions with and without retrieval, review the answers, and reproduce the metrics. This optional benchmark uses only the four sets of public summaries. The [Atlas retrieval checks](knowledge-base/README.md#checking-english-retrieval) test the wider collection separately. The farmer app continues to use the grounded advisory endpoint.
 
 ## Current implementation status
 
-The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, a protected RAG advisory endpoint, a protected disease-detection endpoint, a protected weather forecast endpoint, and a protected dashboard endpoint. Successful advisory, disease, and weather calls are recorded as compact per-farmer activity summaries for the dashboard; image bytes, coordinates, original questions, and generated answers are not retained in this activity log. The disease flow forwards leaf images to FastAPI YOLO, then requests cited English management guidance from RAG when prediction confidence is sufficient. Weather forecasts use OpenWeatherMap and return English weather-based farming tips. The React Native app in [`mobile/`](mobile/) includes account registration/sign-in, secure token storage, the home dashboard, the English RAG advisory screen with citations and spoken answers, a weather screen with forecast-based farming tips, a disease screen with leaf photo screening and cited advice, and profile editing; on-device English voice input is available.
+The repository has a Spring Boot API with PostgreSQL-backed farmer registration/login, BCrypt password hashing, signed bearer tokens, a protected farmer profile endpoint, a protected RAG advisory endpoint, a protected disease-detection endpoint, a protected weather forecast endpoint, and a protected dashboard endpoint. Successful advisory, disease, and weather calls are recorded as compact per-farmer activity summaries for the dashboard; image bytes, coordinates, original questions, and generated answers are not retained in this activity log. The disease flow forwards leaf images to FastAPI YOLO, then requests cited multilingual management guidance from RAG when prediction confidence is sufficient. Weather forecasts use OpenWeatherMap and return English weather-based farming tips. The React Native app in [`mobile/`](mobile/) includes account registration/sign-in, secure token storage, the home dashboard, the multilingual RAG advisory screen with citations and spoken answers, a weather screen with forecast-based farming tips, a disease screen with leaf photo screening and cited advice, and profile editing; on-device voice input is available for supported languages.
 
 The advisory route is `POST /api/v1/advisories`. It accepts a text question in English, Hindi, or Marathi, and optional crop, growth-stage, season, and district context. The response contains retrieved-source citations, an Atlas retrieval confidence signal, a `whyThisAdvice` explanation, and `needsMoreContext` when evidence is insufficient. Configure the Atlas Vector Search index and ingest approved documents before using it.

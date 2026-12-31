@@ -1,3 +1,4 @@
+import { useLanguage } from '../i18n/Language';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -13,6 +14,7 @@ import { apiRequest } from '../api/client';
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', blue: '#DFEBE9' };
 
 export default function DashboardScreen({ token, fallbackName, onOpenProfile }) {
+  const { t } = useLanguage();
   const [dashboard, setDashboard] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -45,53 +47,53 @@ export default function DashboardScreen({ token, fallbackName, onOpenProfile }) 
     >
       <View style={styles.header}>
         <View style={styles.farmerDetails}>
-          <Text style={styles.eyebrow}>AGROASSIST · YOUR FARM SPACE</Text>
-          <Text style={styles.greeting}>Namaste, {firstName}</Text>
-          {!!dashboard && <Text style={styles.location}>{dashboard.district || 'Add your district in profile'}</Text>}
+          <Text style={styles.eyebrow}>{t('AGROASSIST · YOUR FARM SPACE')}</Text>
+          <Text style={styles.greeting}>{t('Namaste')}, {firstName}</Text>
+          {!!dashboard && <Text style={styles.location}>{dashboard.district || t('Add your district in profile')}</Text>}
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Open profile" style={styles.avatar} onPress={onOpenProfile}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Open profile')} style={styles.avatar} onPress={onOpenProfile}>
           <Text style={styles.avatarText}>{firstName?.[0]?.toUpperCase() || 'F'}</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.welcomeCard}>
         <View style={styles.welcomeCopy}>
-          <Text style={styles.cardOverline}>YOUR FARM DASHBOARD</Text>
-          <Text style={styles.welcomeTitle}>A little more clarity for every growing day.</Text>
-          <Text style={styles.welcomeText}>Ask a farming question, check the forecast or scan a leaf.</Text>
+          <Text style={styles.cardOverline}>{t('YOUR FARM DASHBOARD')}</Text>
+          <Text style={styles.welcomeTitle}>{t('A little more clarity for every growing day.')}</Text>
+          <Text style={styles.welcomeText}>{t('Ask a farming question, check the forecast or scan a leaf.')}</Text>
         </View>
         <View style={styles.sunBadge}><Text style={styles.sunGlyph}>✳</Text></View>
       </View>
 
       <View style={styles.sectionHeading}>
         <View>
-          <Text style={styles.sectionTitle}>Your activity</Text>
-          <Text style={styles.sectionSubtitle}>A quick look at how you’ve used Agroassist</Text>
+          <Text style={styles.sectionTitle}>{t('Your activity')}</Text>
+          <Text style={styles.sectionSubtitle}>{t('A quick look at how you’ve used Agroassist')}</Text>
         </View>
       </View>
 
       <View style={styles.statsRow}>
-        <StatCard label="Advisories" value={counts?.advisoryCount} icon="✦" tint={COLORS.paleGreen} />
-        <StatCard label="Weather" value={counts?.weatherCheckCount} icon="☼" tint={COLORS.amber} />
-        <StatCard label="Leaf scans" value={counts?.diseaseDetectionCount} icon="⌕" tint={COLORS.blue} />
+        <StatCard label={t('Advisories')} value={counts?.advisoryCount} icon="✦" tint={COLORS.paleGreen} />
+        <StatCard label={t('Weather')} value={counts?.weatherCheckCount} icon="☼" tint={COLORS.amber} />
+        <StatCard label={t('Leaf scans')} value={counts?.diseaseDetectionCount} icon="⌕" tint={COLORS.blue} />
       </View>
 
       <View style={styles.sectionHeading}>
         <View>
-          <Text style={styles.sectionTitle}>Recent activity</Text>
-          <Text style={styles.sectionSubtitle}>Your latest farm checks and questions</Text>
+          <Text style={styles.sectionTitle}>{t('Recent activity')}</Text>
+          <Text style={styles.sectionSubtitle}>{t('Your latest farm checks and questions')}</Text>
         </View>
         {counts != null && <Text style={styles.countPill}>{counts.totalActivityCount} total</Text>}
       </View>
 
       {loading && !dashboard ? (
-        <View style={styles.stateCard}><ActivityIndicator color={COLORS.green} /><Text style={styles.stateText}>Loading your farm dashboard…</Text></View>
+        <View style={styles.stateCard}><ActivityIndicator color={COLORS.green} /><Text style={styles.stateText}>{t('Loading your farm dashboard…')}</Text></View>
       ) : error ? (
         <View style={styles.stateCard}>
-          <Text style={styles.stateTitle}>Dashboard unavailable</Text>
-          <Text style={styles.stateText}>{error}</Text>
+          <Text style={styles.stateTitle}>{t('Dashboard unavailable')}</Text>
+          <Text style={styles.stateText}>{t(error)}</Text>
           <TouchableOpacity style={styles.retryButton} onPress={() => loadDashboard(true)} accessibilityRole="button">
-            <Text style={styles.retryText}>Try again</Text>
+            <Text style={styles.retryText}>{t('Try again')}</Text>
           </TouchableOpacity>
         </View>
       ) : dashboard?.recentActivities?.length ? (
@@ -103,11 +105,11 @@ export default function DashboardScreen({ token, fallbackName, onOpenProfile }) 
       ) : (
         <View style={styles.emptyCard}>
           <View style={styles.emptyMark}><Text style={styles.emptyGlyph}>✦</Text></View>
-          <Text style={styles.emptyTitle}>Your farm story starts here</Text>
-          <Text style={styles.emptyText}>Your completed advisory questions, weather checks, and leaf scans will appear in this list.</Text>
+          <Text style={styles.emptyTitle}>{t('Your farm story starts here')}</Text>
+          <Text style={styles.emptyText}>{t('Your completed advisory questions, weather checks, and leaf scans will appear in this list.')}</Text>
         </View>
       )}
-      <Text style={styles.privacyNote}>Only your account’s activity is shown here.</Text>
+      <Text style={styles.privacyNote}>{t('Only your account’s activity is shown here.')}</Text>
     </ScrollView>
   );
 }
@@ -123,19 +125,30 @@ function StatCard({ label, value, icon, tint }) {
 }
 
 function ActivityRow({ activity, last }) {
-  const typeLabel = activity.type === 'diseaseDetection' ? 'Leaf scan' : activity.type === 'weather' ? 'Weather' : 'Advisory';
+  const { language, t } = useLanguage();
+  const typeLabel = activity.type === 'diseaseDetection' ? t('Leaf scan') : activity.type === 'weather' ? t('Weather') : t('Advisory');
+  let summary = activity.summary;
+  if (language !== 'en' && summary) {
+    if (activity.type === 'advisory') {
+      summary = t(summary).replace(/^Farming question about /, t('Farming question about') + ' · ');
+    } else if (activity.type === 'weather') {
+      summary = summary.replace(/^Forecast for /, t('Forecast for') + ' · ');
+    } else if (activity.type === 'diseaseDetection') {
+      summary = summary.replace(/^[^·]+(?= · )/, crop => t(crop));
+    }
+  }
   const icon = activity.type === 'diseaseDetection' ? '⌕' : activity.type === 'weather' ? '☼' : '✦';
-  const dateLabel = new Date(activity.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const dateLabel = new Date(activity.createdAt).toLocaleString(language + '-IN', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   return (
     <View style={[styles.activityRow, !last && styles.activityDivider]}>
       <View style={styles.activityIcon}><Text style={styles.activityGlyph}>{icon}</Text></View>
       <View style={styles.activityCopy}>
         <View style={styles.activityTitleRow}>
-          <Text style={styles.activityTitle} numberOfLines={1}>{activity.title}</Text>
+          <Text style={styles.activityTitle} numberOfLines={1}>{t(activity.title)}</Text>
           <Text style={styles.activityTime}>{dateLabel}</Text>
         </View>
-        <Text style={styles.activitySummary} numberOfLines={2}>{activity.summary}</Text>
+        <Text style={styles.activitySummary} numberOfLines={2}>{summary}</Text>
         <Text style={styles.activityType}>{typeLabel}</Text>
       </View>
     </View>

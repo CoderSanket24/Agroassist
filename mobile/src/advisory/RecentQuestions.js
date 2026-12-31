@@ -1,21 +1,24 @@
+import { useLanguage } from '../i18n/Language';
+import { languages, languageCode } from '../i18n/messages.mjs';
 import React, { useState, useSyncExternalStore } from 'react';
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-export function entryDetails({ savedAt, context }) {
-  const date = new Date(savedAt).toLocaleString('en-IN', {
+export function entryDetails({ savedAt, context, response }) {
+  const date = new Date(savedAt).toLocaleString(languageCode(response?.language) + '-IN', {
     day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
   });
-  return [date, context.crop, context.growthStage, context.season, context.district].filter(Boolean).join(' · ');
+  return [languages[languageCode(response?.language)], date, context.crop, context.growthStage, context.season, context.district].filter(Boolean).join(' · ');
 }
 
 export default function RecentQuestions({ history, onOpen, onLayout, disabled }) {
+  const { t } = useLanguage();
   const { entries, warning } = useSyncExternalStore(history.subscribe, history.snapshot);
   const [expanded, setExpanded] = useState(false);
 
   function confirmClear() {
-    Alert.alert('Clear recent questions?', 'This removes your saved questions and answers on this phone. Your dashboard counts stay the same.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Clear history', style: 'destructive', onPress: () => {
+    Alert.alert(t('Clear recent questions?'), t('This removes your saved questions and answers on this phone. Your dashboard counts stay the same.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Clear history'), style: 'destructive', onPress: () => {
         setExpanded(false);
         history.clear();
       } },
@@ -25,21 +28,21 @@ export default function RecentQuestions({ history, onOpen, onLayout, disabled })
   return (
     <View style={styles.section} onLayout={onLayout}>
       <View style={styles.header}>
-        <Text accessibilityRole="header" style={styles.heading}>Recent questions</Text>
+        <Text accessibilityRole="header" style={styles.heading}>{t('Recent questions')}</Text>
         {entries.length > 0 && (
           <TouchableOpacity accessibilityRole="button" disabled={disabled} onPress={confirmClear}
-            style={styles.clear} accessibilityLabel="Clear recent questions">
-            <Text style={styles.clearText}>Clear</Text>
+            style={styles.clear} accessibilityLabel={t('Clear recent questions')}>
+            <Text style={styles.clearText}>{t('Clear')}</Text>
           </TouchableOpacity>
         )}
       </View>
-      {!!warning && <Text accessibilityRole="alert" style={styles.warning}>{warning}</Text>}
-      {!entries.length && !warning && <Text style={styles.hint}>Your last 10 questions and answers will appear here on this phone.</Text>}
+      {!!warning && <Text accessibilityRole="alert" style={styles.warning}>{t(warning)}</Text>}
+      {!entries.length && !warning && <Text style={styles.hint}>{t('Your last 10 questions and answers will appear here on this phone.')}</Text>}
       {entries.length > 0 && (
         <View style={styles.list}>
           {(expanded ? entries : entries.slice(0, 3)).map((entry, index) => (
             <TouchableOpacity key={entry.response.advisoryId} accessibilityRole="button"
-              accessibilityHint="Opens the saved answer and sources" disabled={disabled}
+              accessibilityHint={t('Opens the saved answer and sources')} disabled={disabled}
               onPress={() => onOpen(entry)} style={[styles.row, index > 0 && styles.divider]}>
               <View style={styles.copy}>
                 <Text style={styles.question} numberOfLines={2}>{entry.question}</Text>
@@ -51,7 +54,7 @@ export default function RecentQuestions({ history, onOpen, onLayout, disabled })
           {entries.length > 3 && (
             <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded }}
               onPress={() => setExpanded(!expanded)} style={[styles.more, styles.divider]}>
-              <Text style={styles.moreText}>{expanded ? 'Show fewer' : 'Show all ' + entries.length + ' questions'}</Text>
+              <Text style={styles.moreText}>{expanded ? t('Show fewer') : t('Show all') + ' (' + entries.length + ')'}</Text>
             </TouchableOpacity>
           )}
         </View>

@@ -15,6 +15,9 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdvisoryService {
@@ -37,9 +40,14 @@ public class AdvisoryService {
     }
 
     public AdvisoryResponse answer(AdvisoryRequest request) {
+        return answer(request, true);
+    }
+
+    // Evaluation disables reading material on provider errors to count failures accurately.
+    AdvisoryResponse answer(AdvisoryRequest request, boolean allowSourceOnly) {
         String language = request.language() == null ? "en" : request.language();
         AdvisoryContext context = request.context();
-        List<RetrievedChunk> retrieved = vectorSearchService.search(request);
+        List<RetrievedChunk> retrieved = MultilingualQueries.retrieve(request, vectorSearchService, minimumScore);
         List<RetrievedChunk> relevant = retrieved.stream()
                 .filter(chunk -> chunk.score() >= minimumScore)
                 .toList();
@@ -48,8 +56,22 @@ public class AdvisoryService {
             return noEvidenceResponse(language);
         }
 
-        AdvisoryAnswerClient.GeneratedAdvisory generated = answerClient.generate(
-                request.question(), language, toContextMap(context), relevant);
+        AdvisoryAnswerClient.GeneratedAdvisory generated;
+        try {
+            generated = answerClient.generate(request.question(), language, toContextMap(context), relevant);
+        } catch (ResponseStatusException failure) {
+            // Only public summaries with an exact local translation can be shown as reading material.
+            // Fail closed on invalid model citations, unsupported numbers or a weak retrieval.
+            if (allowSourceOnly && !"en".equals(language) && relevant.getFirst().score() >= 0.75
+                    && failure.getCause() instanceof RestClientException cause
+                    && !(cause instanceof RestClientResponseException http
+                    && Set.of(401, 403, 404).contains(http.getStatusCode().value()))) {
+                var first = relevant.getFirst();
+                String translation = RegionalEvidence.translation(first, language);
+                if (translation != null) return relatedPassage(language, first, translation);
+            }
+            throw failure;
+        }
         Set<String> retrievedIds = relevant.stream().map(RetrievedChunk::chunkId).collect(Collectors.toSet());
         Set<String> citedIds = Set.copyOf(generated.citedChunkIds());
         if (citedIds.isEmpty() || !retrievedIds.containsAll(citedIds)) {
@@ -67,10 +89,10 @@ public class AdvisoryService {
                 UUID.randomUUID(),
                 generated.answer(),
                 language,
-                confidence(score),
+                confidence(score, language),
                 generated.whyThisAdvice(),
                 citations,
-                generated.needsMoreContext());
+                generated.needsMoreContext(), false);
     }
 
     static Map<String, String> toContextMap(AdvisoryContext context) {
@@ -90,12 +112,27 @@ public class AdvisoryService {
         }
     }
 
-    private AdvisoryConfidence confidence(double rawScore) {
+    private AdvisoryConfidence confidence(double rawScore, String language) {
         double score = BigDecimal.valueOf(Math.max(0.0, Math.min(1.0, rawScore)))
                 .setScale(3, RoundingMode.HALF_UP)
                 .doubleValue();
         String level = score < 0.55 ? "low" : score < 0.75 ? "medium" : "high";
-        return new AdvisoryConfidence(score, level, CONFIDENCE_BASIS);
+        String basis = switch (language) {
+            case "hi" -> "उद्धृत अंशों की औसत समानता। यह स्रोतों की प्रासंगिकता बताती है, सलाह के सही होने की संभावना नहीं।";
+            case "mr" -> "उद्धृत उताऱ्यांमधील सरासरी साम्य. हे स्रोत किती संबंधित आहेत ते दाखवते, सल्ला बरोबर असण्याची शक्यता नाही.";
+            default -> CONFIDENCE_BASIS;
+        };
+        return new AdvisoryConfidence(score, level, basis);
+    }
+
+    private AdvisoryResponse relatedPassage(String language, RetrievedChunk chunk, String translation) {
+        boolean hindi = language.equals("hi");
+        String label = hindi ? "केवल संबंधित स्रोत का अनुवाद" : "फक्त संबंधित स्रोताचा अनुवाद";
+        String why = hindi
+                ? "आपके सवाल का व्यक्तिगत जवाब उपलब्ध नहीं है। यह सबसे नज़दीकी स्रोत का सार है। स्थानीय कृषि अधिकारी से पुष्टि करें।"
+                : "तुमच्या प्रश्नाचे वैयक्तिक उत्तर उपलब्ध नाही. हा सर्वाधिक जुळणाऱ्या स्रोताचा सारांश आहे. स्थानिक कृषी अधिकाऱ्यांकडून खात्री करा.";
+        return new AdvisoryResponse(UUID.randomUUID(), label + "\n\n" + translation, language,
+                confidence(chunk.score(), language), why, List.of(chunk.citation()), true, true);
     }
 
     private AdvisoryResponse noEvidenceResponse(String language) {
@@ -110,7 +147,11 @@ public class AdvisoryService {
             default -> "No available passage matched the farm context and relevance requirements.";
         };
         return new AdvisoryResponse(UUID.randomUUID(), answer, language,
-                new AdvisoryConfidence(0.0, "low", NO_MATCH_BASIS), why, List.of(), true);
+                new AdvisoryConfidence(0.0, "low", switch (language) {
+                    case "hi" -> "आकलन के लिए कोई सत्यापित स्रोत नहीं मिला।";
+                    case "mr" -> "गुणांकनासाठी पडताळलेले स्रोत मिळाले नाहीत.";
+                    default -> NO_MATCH_BASIS;
+                }), why, List.of(), true, false);
     }
 
     private AdvisoryResponse noCitationResponse(String language) {
@@ -121,6 +162,6 @@ public class AdvisoryService {
             default -> "The generated answer could not be tied to the retrieved sources, so it was not shown.";
         };
         return new AdvisoryResponse(response.advisoryId(), response.answer(), response.language(),
-                response.confidence(), explanation, response.citations(), true);
+                response.confidence(), explanation, response.citations(), true, false);
     }
 }

@@ -81,3 +81,15 @@ test('an unreadable cache or failed write leaves the live answer usable', async 
   await history.clear();
   assert.equal(history.snapshot().warning, '');
 });
+
+test('the same question in different answer languages survives reload and old entries default to English', async () => {
+  const storage = memoryStorage();
+  const history = createAdvisoryHistory(storage, 'farmer-1');
+  await history.add('When?', {}, response(1));
+  await history.add('When?', {}, { ...response(2), language: 'hi' });
+  await history.add('When?', {}, { ...response(3), language: 'mr' });
+  await history.add('When?', {}, { ...response(4), language: 'en' });
+  const reopened = createAdvisoryHistory(storage, 'farmer-1');
+  await reopened.load();
+  assert.deepEqual(reopened.snapshot().entries.map(item => item.response.language), ['en', 'mr', 'hi']);
+});

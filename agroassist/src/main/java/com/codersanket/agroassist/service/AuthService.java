@@ -83,7 +83,7 @@ public class AuthService {
                 .build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
-        return new AuthResponse(user.getPublicId(), user.getName(), token, "Bearer");
+        return new AuthResponse(user.getPublicId(), user.getName(), token, "Bearer", user.getPreferredLanguage());
     }
 
     private String normalizeOptional(String value) {
