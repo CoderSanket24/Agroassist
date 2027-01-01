@@ -40,7 +40,7 @@ Response (`201 Created`):
 
 ### `POST /api/v1/auth/login`
 
-Accepts phone and password; returns the same token/user shape as registration. Passwords are never returned.
+Accepts `phone`, `password` and optional `preferredLanguage` (`en`, `hi`, `mr`). A successful sign-in saves an explicit choice. Omitting it preserves the account preference. Returns the registration token/user shape, including the resulting language.
 
 ### `GET /api/v1/farmers/me` and `PATCH /api/v1/farmers/me`
 
@@ -102,7 +102,14 @@ Response (`200 OK`):
 }
 ```
 
-Voice queries use the same `question` field after on-device speech recognition and farmer review. The phone requests a matching voice for the saved response language. Typed questions remain available when a speech model is missing.
+Voice queries use the same `question` field after the farmer reviews and submits the transcript.
+
+## Optional local speech
+
+Both endpoints require a bearer token and return `Cache-Control: no-store`. Neither creates a history entry or triggers retrieval. The language must be `en`, `hi` or `mr`.
+
+- `POST /api/v1/speech/transcribe` accepts multipart fields `language` and `audio` (one WAV or M4A audio track, at most 2 MiB and 30 seconds). Returns JSON with `text` and `language`. Oversize, unsupported and silent inputs return 413, 415 and 422 respectively. A missing or busy recognizer returns 503.
+- `POST /api/v1/speech/synthesize` accepts JSON with `language` and nonblank `text` up to 2,000 characters. Returns `audio/wav`. The app requests long answers in smaller chunks. A missing voice returns 503.
 
 ## Weather
 

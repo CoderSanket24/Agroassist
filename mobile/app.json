@@ -19,13 +19,13 @@
         {
           "photosPermission": "Allow Agroassist to choose a crop leaf photo for disease screening.",
           "cameraPermission": "Allow Agroassist to take a crop leaf photo for disease screening.",
-          "microphonePermission": "Allow Agroassist to listen to your farming question."
+          "microphonePermission": "Allow Agroassist to record your question for voice input."
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow Agroassist to listen to your farming question.",
+          "microphonePermission": "Allow Agroassist to record your question for voice input.",
           "speechRecognitionPermission": "Allow Agroassist to transcribe your question on this device.",
           "androidSpeechServicePackages": [
             "com.google.android.as",
@@ -41,6 +41,14 @@
             "usesCleartextTraffic": true
           }
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Agroassist to record your farming question when you choose local server transcription.",
+          "enableBackgroundRecording": false,
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "ios": {
@@ -50,7 +58,7 @@
           "NSAllowsLocalNetworking": true
         },
         "NSSpeechRecognitionUsageDescription": "Allow Agroassist to transcribe your question on this device.",
-        "NSMicrophoneUsageDescription": "Allow Agroassist to listen to your farming question."
+        "NSMicrophoneUsageDescription": "Allow Agroassist to record your question for voice input."
       }
     },
     "android": {

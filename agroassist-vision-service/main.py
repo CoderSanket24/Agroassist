@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
-from routers import disease_detection
+from routers import disease_detection, speech
 
 
 logging.basicConfig(level=logging.INFO)
@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
         disease_detection.clear_models()
 
 
-app = FastAPI(title="Agroassist Disease Detection", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Agroassist Vision and Speech", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -33,6 +33,7 @@ app.add_middleware(
 )
 
 app.include_router(disease_detection.router)
+app.include_router(speech.router)
 
 
 @app.get("/health")

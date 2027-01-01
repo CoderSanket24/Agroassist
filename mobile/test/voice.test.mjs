@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendTranscript, createAnswerReader, englishLocale, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, englishLocale, recognitionAction, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
 import { plainText } from '../src/advisory/plainText.mjs';
 
 test('removes bold formatting from spoken and displayed advice without changing the content', () => {
@@ -87,4 +87,20 @@ test('a stopped voice lookup cannot start reading an old answer', async () => {
   const pending = reader.read('मराठी', assert.fail, assert.fail, 'mr');
   await reader.stop();
   await pending;
+});
+
+test('recognition failures offer the right alternative without recording automatically', () => {
+  const android = (code, error = 'language-not-supported') => recognitionAction({ code, error }, 'android');
+  assert.equal(android(13), 'download');
+  assert.equal(android(12), 'server');
+  assert.equal(android(9, 'service-not-allowed'), 'settings');
+  assert.equal(android(6, 'speech-timeout'), 'retry');
+  assert.equal(recognitionAction({ error: 'language-not-supported' }, 'ios'), 'server');
+});
+
+test('an empty voice list offers regional playback fallback instead of guessing a voice', async () => {
+  const reader = createAnswerReader({ getAvailableVoicesAsync: async () => [], speak: assert.fail });
+  let failed = false;
+  await reader.read('भात', assert.fail, () => { failed = true; }, 'mr');
+  assert.equal(failed, true);
 });
