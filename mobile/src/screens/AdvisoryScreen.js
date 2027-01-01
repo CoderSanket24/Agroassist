@@ -67,6 +67,9 @@ export default function AdvisoryScreen({ token, history }) {
       setShowSettings(true);
       setError(voiceErrorMessage('not-allowed'));
     },
+    onStartError() {
+      setVoiceStatus('Recording did not start. Tap Start recording to try again.');
+    },
     onError(status) {
       setError(status === 422 ? voiceErrorMessage('no-speech') :
         'Could not transcribe this recording. Try again or type your question.');

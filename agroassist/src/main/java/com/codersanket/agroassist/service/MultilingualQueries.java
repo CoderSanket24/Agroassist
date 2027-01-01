@@ -15,7 +15,7 @@ final class MultilingualQueries {
     private MultilingualQueries() {}
 
     private static final Map<String, String> CROPS = aliases(
-            "rice|भात|धान|चावल|तांदूळ|bhat|bhaat|dhan|dhaan|chawal",
+            "rice|भात|भाताची|भाताचे|भाताच्या|धान|चावल|तांदूळ|bhat|bhaat|dhan|dhaan|chawal",
             "onion|कांदा|कांदे|प्याज|प्याज़|kanda|kaanda|pyaj|pyaz|pyaaz",
             "soybean|सोयाबीन|सोयाबिन|सोयाबीनचे|सोया|soyabin|soyabeen",
             "sugarcane|ऊस|उस|गन्ना|oos|uus|ganna",
@@ -38,7 +38,7 @@ final class MultilingualQueries {
             "kiwifruit|कीवी|किवी|kivi");
     private static final Map<String, String> STAGES = aliases(
             "nursery|रोपवाटिका|नर्सरी|ropvatika|ropwatika",
-            "sowing|पेरणी|बुवाई|बुआई|perni|buwai",
+            "sowing|पेरणी|पेरनी|बुवाई|बुआई|perni|buwai",
             "transplanting|रोपाई|लावणी|पुनर्लागवड|lavani|lavni|ropai",
             "vegetative|शाकीय वाढ|वानस्पतिक वृद्धि|shakiy vadh",
             "flowering|फुलोरा|फूल आना|फूल|phulora",

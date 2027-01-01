@@ -32,6 +32,16 @@ class MultilingualQueriesTest {
     }
 
     @Test
+    void recognizesInflectedRiceAndSpokenSowingVariantsWithoutChangingTheDraft() {
+        for (String stage : List.of("पेरणी", "पेरनी")) {
+            var q = new AdvisoryRequest("भाताची " + stage + " कधी करावी?", "mr", null);
+            var calls = new ArrayList<AdvisoryRequest>();
+            MultilingualQueries.retrieve(q, r -> { calls.add(r); return List.of(); }, 0.45);
+            assertEquals(List.of(q, new AdvisoryRequest(q.question() + " rice sowing", "mr", null)), calls);
+        }
+    }
+
+    @Test
     void weakMatchRetriesOnceWithBoundedHintsKeepingNumbersAndUnknownDistrict() {
         var q = new AdvisoryRequest("कांदा पेरणी २० दिवस after rain?", "mr",
                 new AdvisoryContext("kanda", null, "kharip", "Other"));

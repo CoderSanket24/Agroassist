@@ -27,6 +27,24 @@ export function recognitionAction({ error, code }, platform) {
   return 'retry';
 }
 
+export async function microphoneAccess(audio, appState, run) {
+  const permission = await audio.getRecordingPermissionsAsync();
+  if (run.cancelled || appState.currentState !== 'active') return 'cancelled';
+  // Android can briefly background the app even when permission was already granted.
+  if (permission.granted) return 'granted';
+  if (permission.canAskAgain === false) return 'denied';
+
+  run.requestingPermission = true;
+  try {
+    const result = await audio.requestRecordingPermissionsAsync();
+    if (run.cancelled) return 'cancelled';
+    if (!result.granted) return 'denied';
+    return appState.currentState === 'active' ? 'granted' : 'retry';
+  } finally {
+    run.requestingPermission = false;
+  }
+}
+
 export function appendTranscript(original, transcript) {
   return [original.trim(), transcript.trim()].filter(Boolean).join(' ').slice(0, 2000);
 }
