@@ -1,6 +1,6 @@
 # Agroassist mobile app
 
-The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, a multilingual RAG advisory screen with citations and spoken answers, on-device voice input, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture.
+The farmer client is an Expo React Native app. It includes registration/sign-in, secure token persistence, the farmer dashboard, profile editing, a multilingual RAG advisory screen with citations and spoken answers, on-device and optional local server voice input, a local weather screen with forecast-based farming tips, and a disease screening screen with photo upload and camera capture.
 
 ## Run locally
 
@@ -8,10 +8,14 @@ The farmer client is an Expo React Native app. It includes registration/sign-in,
 2. From this directory, copy `.env.example` to `.env`.
 3. For an Android emulator, keep `EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:8080`. For a physical phone, set it to the computer's LAN address, for example `http://192.168.1.20:8080`. The phone and computer must be on the same network.
 4. Start PostgreSQL, Spring Boot, and the FastAPI vision service. Ensure both YOLO model weights are present and the backend can reach the vision service. Open the Spring Boot API port to the emulator or local network, and create an account through the app.
-5. Run `npm ci`. If you have a development APK, install it on your phone. To build a new APK without Android Studio, run `npx eas-cli@latest build --platform android --profile development` and install the resulting APK. For a local Android Studio build, run `npm run android`.
+5. Run `npm ci`. Build a fresh development APK for the native audio recorder. A JavaScript reload cannot add it to an older APK. To build a new APK without Android Studio, run `npx eas-cli@latest build --platform android --profile development` and install the resulting APK. For a local Android Studio build, run `npm run android`.
 6. Run `npm start` and open Agroassist on the phone. Scan the development server QR code if needed. Restart the server after changing the API address.
 
-Android voice input needs Android 13 or newer and an on-device recognizer for the selected language. If prompted, download the selected language pack in **Ask** and try **Speak** again after installation. Typed questions work without speech recognition. Audio stays on the device. Only the reviewed text and optional farm context are submitted.
+**Speak** asks the phone for offline recognition first. On Android this path requires Android 13 or newer and a compatible recognizer. Download a missing language pack if Android offers one. You can always type.
+
+For unsupported languages, choose **Use local server for voice input** in **Ask**. Follow the [speech setup](../agroassist-vision-service/README.md#local-speech) first. Select the question language, start recording, then tap **Stop and transcribe**. Recording stops automatically after about 30 seconds and waits for **Transcribe**. **Cancel** discards the clip. The server only receives audio when you request transcription. Review the editable draft, especially crop names and numbers, before asking for advice.
+
+**Read aloud** tries a matching phone voice for the answer language. If playback fails, **Read aloud using Agroassist server** sends the answer text to the local speech service. The phone's own text-to-speech engine controls its network use.
 
 If microphone access was denied, use **Open app settings → Permissions → Microphone** and allow access while the app is in use. If Microphone is missing from the permission list, install a new development APK built with the current `app.json`. Restarting the JavaScript server alone cannot add a native permission. For local builds with an existing generated Android folder, run `npx expo prebuild --platform android` before rebuilding.
 
@@ -19,9 +23,9 @@ The backend and mobile app use plain HTTP for local development. Keep the API bo
 
 ## Language checks
 
-1. On the updated backend, register in a language of your choice or change **Profile → Language → Save changes**. Reopen the app and sign in again to check persistence. Older saved sessions initially open in English.
+1. Select Marathi at sign-in for an English account. The dashboard should open in Marathi. Sign out and sign in without tapping a language to check persistence. An explicit selection, including English, updates the saved language on successful login.
 2. In **Ask**, select **मराठी**, enter `खरीप भाताची nursery कधी पेरावी?` and set crop `भात`, season `खरीप`, district `रायगड`. Check the language of the answer and explanation and the original ICAR citation. Select **हिन्दी** and repeat with `धान की नर्सरी कब बोनी चाहिए?`. A language change here affects new questions and voice input. It leaves the saved profile unchanged.
-3. Try **Speak**, check the transcript before submitting and play the answer with **Read aloud**. Open a Marathi answer from recent questions while Hindi is selected. Playback should use Marathi. On Android, install the corresponding offline recognition pack and a matching TTS voice if available. Some phones lack regional voices or offline recognition. Audio input stays on the device. The phone's TTS engine controls playback and its own network use.
+3. Try **Speak**, check the transcript before submitting and play the answer with **Read aloud**. Open a Marathi answer from recent questions while Hindi is selected. Playback should use Marathi. Try a device missing a language pack, cancel a local recording and check the draft is unchanged. Repeat and transcribe. Verify switching tabs while recording discards the clip.
 4. Check the translated crop picker and disease guidance. Crop IDs sent to the vision model stay unchanged. Source titles, excerpts, some provider descriptions, disease names and technical errors can remain in English.
 
 ## English MVP checks
@@ -38,6 +42,7 @@ Run `npm test` for the voice and Ask history tests. For the following device che
 
 ## API integration
 
+- `POST /api/v1/speech/transcribe` and `POST /api/v1/speech/synthesize`
 - `POST /api/v1/auth/register` and `POST /api/v1/auth/login`
 - `GET /api/v1/dashboard`
 - `GET /api/v1/farmers/me` and `PATCH /api/v1/farmers/me`

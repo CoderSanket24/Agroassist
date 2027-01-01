@@ -17,7 +17,8 @@ import {
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { apiRequest } from '../api/client';
-import { appendTranscript, createAnswerReader, speechLocale } from '../advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, recognitionAction, speechLocale } from '../advisory/voice.mjs';
+import useServerSpeech from '../advisory/useServerSpeech';
 import { plainText } from '../advisory/plainText.mjs';
 import RecentQuestions, { entryDetails } from '../advisory/RecentQuestions';
 
@@ -55,7 +56,42 @@ export default function AdvisoryScreen({ token, history }) {
   const [downloading, setDownloading] = useState(false);
   const mountedRef = useRef(true);
   const voiceBaseRef = useRef('');
-  const voiceBusy = listening || preparingVoice;
+  const [showServer, setShowServer] = useState(false);
+  const server = useServerSpeech({
+    token,
+    onText(text) {
+      setQuestion(current => appendTranscript(current, text));
+      setVoiceStatus('Voice input added. Review it before sending.');
+    },
+    onDenied() {
+      setShowSettings(true);
+      setError(voiceErrorMessage('not-allowed'));
+    },
+    onError(status) {
+      setError(status === 422 ? voiceErrorMessage('no-speech') :
+        'Could not transcribe this recording. Try again or type your question.');
+    },
+    onPlaybackError() { setPlaybackError('The local voice is unavailable. Try again later.'); },
+  });
+  const voiceBusy = listening || preparingVoice || server.busy;
+
+  function offerServer() {
+    setShowServer(true);
+    setVoiceStatus('Your phone cannot recognize this language offline.');
+  }
+
+  async function recordOnServer() {
+    if (voiceBusy || busy || downloading) return;
+    setVoiceStatus('');
+    setShowSettings(false);
+    setError('');
+    setSpeaking(false);
+    setPreparingVoice(true);
+    await reader.stop();
+    if (!mountedRef.current) return;
+    setPreparingVoice(false);
+    server.start(answerLanguage);
+  }
 
   useEffect(() => { history?.load(); }, [history]);
 
@@ -80,18 +116,19 @@ export default function AdvisoryScreen({ token, history }) {
     if (!mountedRef.current || event.error === 'aborted') return;
     setListening(false);
     setVoiceStatus('');
-    // Android maps insufficient permission (9) to service-not-allowed.
-    if (event.error === 'not-allowed' || (Platform.OS === 'android' && event.code === 9)) {
+    const action = recognitionAction(event, Platform.OS);
+    if (action === 'settings') {
       setShowSettings(true);
       setError(voiceErrorMessage('not-allowed'));
       return;
     }
-    // Only an unavailable model (13) can be downloaded. Unsupported languages (12) cannot.
-    if (event.error === 'language-not-supported' && Platform.OS === 'android' && event.code === 13) {
+    if (action === 'download') {
       setNeedsOfflineModel(true);
-      setError('The offline speech model is not installed yet. Download it, then try again.');
+      setShowServer(true);
+      setVoiceStatus('The offline speech model is not installed yet. Download it, then try again.');
       return;
     }
+    if (action === 'server') return offerServer();
     setError(voiceErrorMessage(event.error));
   });
 
@@ -110,7 +147,9 @@ export default function AdvisoryScreen({ token, history }) {
       return;
     }
 
-    if (preparingVoice || busy) return;
+    if (preparingVoice || busy || server.busy) return;
+    server.stopPlayback();
+    setShowServer(false);
     setPreparingVoice(true);
     setError('');
     setShowSettings(false);
@@ -123,7 +162,7 @@ export default function AdvisoryScreen({ token, history }) {
       // This version of the native module selects Android's on-device service on API 33+.
       if ((Platform.OS === 'android' && Platform.Version < 33) ||
           !ExpoSpeechRecognitionModule.supportsOnDeviceRecognition()) {
-        throw new Error('This device does not support on-device speech recognition. You can still type your question.');
+        return offerServer();
       }
 
       const permission = await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync();
@@ -154,10 +193,10 @@ export default function AdvisoryScreen({ token, history }) {
         requiresOnDeviceRecognition: true,
         addsPunctuation: true,
       });
-    } catch (voiceError) {
+    } catch {
       if (!mountedRef.current) return;
       setListening(false);
-      setError(voiceError.message || 'Could not start voice input. Please type your question instead.');
+      offerServer();
     } finally {
       if (mountedRef.current) setPreparingVoice(false);
     }
@@ -173,6 +212,7 @@ export default function AdvisoryScreen({ token, history }) {
       if (!mountedRef.current) return;
       if (download.status === 'download_success') {
         setNeedsOfflineModel(false);
+        setShowServer(false);
         setVoiceStatus('Offline speech model installed. Tap Speak to try again.');
       } else if (download.status === 'download_scheduled') {
         setVoiceStatus('Speech model download is scheduled. Try Speak again after it completes.');
@@ -201,6 +241,7 @@ export default function AdvisoryScreen({ token, history }) {
     setVoiceStatus('');
     setPlaybackError('');
     setResponse(null);
+    server.stopPlayback();
     await reader.stop();
     setSpeaking(false);
     try {
@@ -234,6 +275,7 @@ export default function AdvisoryScreen({ token, history }) {
 
   async function toggleSpeech() {
     if (!response?.answer || voiceBusy) return;
+    if (server.playing) return server.stopPlayback();
     if (speaking) {
       await reader.stop();
       setSpeaking(false);
@@ -254,7 +296,9 @@ export default function AdvisoryScreen({ token, history }) {
   }
 
   function changeLanguage(code) {
+    setShowServer(false);
     if (code !== answerLanguage) {
+      server.stopPlayback();
       reader.stop();
       setSpeaking(false);
       setPlaybackError('');
@@ -273,6 +317,7 @@ export default function AdvisoryScreen({ token, history }) {
 
   function showSaved(entry) {
     Keyboard.dismiss();
+    server.stopPlayback();
     reader.stop();
     setSpeaking(false);
     setPlaybackError('');
@@ -343,7 +388,7 @@ export default function AdvisoryScreen({ token, history }) {
             accessibilityState={{ selected: listening }}
             style={[styles.voiceButton, listening && styles.voiceButtonActive, busy && styles.askButtonDisabled]}
             onPress={toggleVoiceInput}
-            disabled={busy || preparingVoice}
+            disabled={busy || preparingVoice || server.busy || downloading}
           >
             <Text style={[styles.voiceButtonText, listening && styles.voiceButtonTextActive]}>{preparingVoice ? t('Starting…') : listening ? t('■ Stop') : t('🎙 Speak')}</Text>
           </TouchableOpacity>
@@ -355,12 +400,43 @@ export default function AdvisoryScreen({ token, history }) {
             <Text style={styles.modelButtonText}>{t('Open app settings')}</Text>
           </TouchableOpacity>
         )}
-        {needsOfflineModel && Platform.OS === 'android' && (
+        {needsOfflineModel && !server.busy && Platform.OS === 'android' && (
           <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={downloadOfflineModel} disabled={downloading}>
             <Text style={styles.modelButtonText}>{downloading ? t('Waiting for Android…') : t('Download offline model')}</Text>
           </TouchableOpacity>
         )}
-        <Text style={styles.inputTip}>{t('Voice input uses on-device speech recognition. Spoken audio is not sent to Agroassist.')}</Text>
+        {!showServer && !voiceBusy && (
+          <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => setShowServer(true)}>
+            <Text style={styles.serverLink}>{t('Use local server for voice input')}</Text>
+          </TouchableOpacity>
+        )}
+        {showServer && (
+          <View style={styles.serverPanel}>
+            {!server.available ? <Text style={styles.inputTip}>{t('Install the updated app to use server speech.')}</Text> :
+              server.phase === 'idle' ? (
+                <>
+                  <Text style={styles.serverCopy}>{t('Record up to 30 seconds. Tap Transcribe to send the clip to your Agroassist server. Review the text before asking.')}</Text>
+                  <TouchableOpacity accessibilityRole="button" style={styles.modelButton} disabled={busy || voiceBusy || downloading} onPress={recordOnServer}>
+                    <Text style={styles.modelButtonText}>{t('Start recording')}</Text>
+                  </TouchableOpacity>
+                </>
+              ) : server.phase === 'recording' || server.phase === 'recorded' ? (
+                <>
+                  <Text accessibilityLiveRegion="polite" style={styles.serverCopy}>{server.phase === 'recording' ? t('Recording…') : t('Recording stopped.')}</Text>
+                  <View style={styles.savedActions}>
+                    <TouchableOpacity accessibilityRole="button" style={styles.modelButton} onPress={() => server.stop()}>
+                      <Text style={styles.modelButtonText}>{server.phase === 'recording' ? t('Stop and transcribe') : t('Transcribe')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity accessibilityRole="button" onPress={server.cancel}>
+                      <Text style={styles.serverLink}>{t('Cancel')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                </>
+              ) : (
+                <Text accessibilityLiveRegion="polite" style={styles.serverCopy}>{server.phase === 'sending' ? t('Transcribing…') : t('Please wait…')}</Text>
+              )}
+          </View>
+        )}
 
         <TouchableOpacity
           style={styles.contextToggle}
@@ -445,11 +521,21 @@ export default function AdvisoryScreen({ token, history }) {
               <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.sourceOnly ? t('RELATED SOURCE') : response.needsMoreContext ? t('EVIDENCE LIMITED') : t('ADVISORY')}</Text></View>
               <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} disabled={voiceBusy}
                 style={[styles.speakButton, voiceBusy && styles.askButtonDisabled]}>
-                <Text style={styles.speakIcon}>{speaking ? '■' : '◖'}</Text>
-                <Text style={styles.speakText}>{speaking ? t('Stop') : t('Read aloud')}</Text>
+                <Text style={styles.speakIcon}>{speaking || server.playing ? '■' : '◖'}</Text>
+                <Text style={styles.speakText}>{speaking || server.playing ? t('Stop') : t('Read aloud')}</Text>
               </TouchableOpacity>
             </View>
-            {!!playbackError && <Text accessibilityRole="alert" style={styles.limitationText}>{t(playbackError)}</Text>}
+            {!!playbackError && !server.playing && (
+              <>
+                <Text accessibilityRole="alert" style={styles.limitationText}>{t(playbackError)}</Text>
+                {server.available && !speaking && (
+                  <TouchableOpacity accessibilityRole="button" style={styles.modelButton} disabled={voiceBusy}
+                    onPress={() => server.play(response.answer, languageCode(response.language))}>
+                    <Text style={styles.modelButtonText}>{t('Read aloud using Agroassist server')}</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
             <Text style={styles.answerText}>{response.answer}</Text>
             {response.needsMoreContext && !response.sourceOnly && (
               <Text style={styles.limitationText}>{t('The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.')}</Text>
@@ -524,8 +610,6 @@ export default function AdvisoryScreen({ token, history }) {
 function voiceErrorMessage(code) {
   if (code === 'not-allowed') return 'Microphone permission was denied. Allow it in device settings or type your question.';
   if (code === 'no-speech' || code === 'speech-timeout') return 'No speech was detected. Try again in a quiet place or type your question.';
-  if (code === 'language-not-supported') return 'Offline recognition for this language is not available on this device. You can type your question.';
-  if (code === 'service-not-allowed') return 'The device speech recognition service is unavailable. You can type your question.';
   return 'Voice input did not complete. Please try again or type your question.';
 }
 
@@ -551,8 +635,11 @@ const styles = StyleSheet.create({
   voiceButtonText: { color: COLORS.green, fontSize: 10, fontWeight: '800' },
   voiceButtonTextActive: { color: COLORS.error },
   voiceStatus: { color: COLORS.green, fontSize: 10, lineHeight: 15, marginTop: 5 },
-  modelButton: { alignSelf: 'flex-start', minHeight: 34, borderRadius: 10, borderWidth: 1, borderColor: '#D6C390', paddingHorizontal: 10, marginTop: 7, justifyContent: 'center', backgroundColor: '#FFF9E8' },
-  modelButtonText: { color: '#705D2E', fontSize: 9, fontWeight: '800' },
+  serverLink: { color: COLORS.green, fontSize: 12, fontWeight: '700', paddingVertical: 12 },
+  serverPanel: { marginTop: 8, padding: 12, backgroundColor: COLORS.paper, borderRadius: 12 },
+  serverCopy: { fontSize: 13, lineHeight: 19, color: COLORS.ink },
+  modelButton: { alignSelf: 'flex-start', minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: '#D6C390', paddingHorizontal: 10, marginTop: 7, justifyContent: 'center', backgroundColor: '#FFF9E8' },
+  modelButtonText: { color: '#705D2E', fontSize: 12, fontWeight: '800' },
   inputTip: { color: COLORS.muted, fontSize: 9, lineHeight: 14, marginTop: 7 },
   contextToggle: { flexDirection: 'row', alignItems: 'center', paddingTop: 15, marginTop: 5, borderTopWidth: 1, borderTopColor: '#EDF1EA' },
   contextMark: { width: 30, height: 30, borderRadius: 10, backgroundColor: COLORS.paleGreen, alignItems: 'center', justifyContent: 'center', marginRight: 10 },

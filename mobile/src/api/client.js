@@ -8,10 +8,11 @@ export class ApiError extends Error {
   }
 }
 
-function sendMultipartRequest(url, { method = 'POST', body, headers }) {
+function sendMultipartRequest(url, { method = 'POST', body, headers, timeoutMs }) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open(method, url, true);
+    if (timeoutMs) xhr.timeout = timeoutMs;
     Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
 
     xhr.onload = () => resolve({
@@ -27,7 +28,7 @@ function sendMultipartRequest(url, { method = 'POST', body, headers }) {
   });
 }
 
-export async function apiRequest(path, { token, ...options } = {}) {
+export async function apiRequest(path, { token, binary = false, ...options } = {}) {
   const headers = { Accept: 'application/json', ...options.headers };
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   if (options.body != null && !isFormData) {
@@ -55,6 +56,10 @@ export async function apiRequest(path, { token, ...options } = {}) {
   if (!response.ok) {
     const message = payload?.detail || payload?.message || payload?.title || `Request failed (${response.status})`;
     throw new ApiError(message, response.status);
+  }
+  if (binary) {
+    if (!contentType.startsWith('audio/wav')) throw new ApiError('Invalid audio response', 502);
+    return new Uint8Array(await response.arrayBuffer());
   }
   return payload;
 }

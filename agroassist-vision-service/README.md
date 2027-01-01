@@ -1,6 +1,6 @@
-# Agroassist disease-detection service
+# Agroassist vision and speech service
 
-This local FastAPI service runs the repository's two YOLO detection models. Spring Boot is the only client-facing entry point; the mobile app should upload images to Spring Boot, which forwards them here.
+This local FastAPI service runs the repository's two YOLO detection models and optional local speech engines. Spring Boot is the only client-facing entry point; the mobile app should upload images to Spring Boot, which forwards them here.
 
 ## Local setup
 
@@ -21,6 +21,28 @@ python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
+
+## Local speech
+
+Install the dependencies above, then run this once in the service directory with the virtual environment active. It downloads the multilingual Faster Whisper Small model (about 485 MB) into an ignored directory.
+
+```powershell
+python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-small', local_dir='.cache/faster-whisper-small', allow_patterns=['config.json','model.bin','vocabulary.txt','tokenizer.json','preprocessor_config.json'], token=False)"
+```
+
+For Marathi, also install the [Marathi-tuned Whisper Small ONNX weights](https://huggingface.co/onnx-community/whisper-small-marathi-ONNX) (about 475 MB). These improved transcription on the small local speech check. Download all three graphs before starting the service.
+
+```powershell
+python -c "from huggingface_hub import snapshot_download; snapshot_download('onnx-community/whisper-small-marathi-ONNX', revision='b14df72e79f19f70b6018ff2ca643a044c29f930', local_dir='.cache/whisper-small-marathi', allow_patterns=['onnx/encoder_model_quantized.onnx','onnx/decoder_model_quantized.onnx','onnx/decoder_with_past_model_quantized.onnx','tokenizer.json'], token=False)"
+```
+
+English and Hindi use Faster Whisper. Marathi prefers the dedicated model in `MARATHI_MODEL_DIR` (defaults to `.cache/whisper-small-marathi`). It uses the multilingual engine if the dedicated model is absent.
+
+Set `WHISPER_MODEL_DIR` to use another local Faster Whisper multilingual directory. The service loads the model on the first transcription, uses CPU INT8 and never downloads weights during a request. eSpeak NG supplies basic local playback without a separate model download. Neither route requires a cloud API key. Keep FastAPI on loopback behind authenticated Spring Boot.
+
+Run `python -m unittest discover -s tests` for validation and AAC decoding checks. For an optional smoke test with the installed model, run `python evaluate_speech.py` in a UTF-8 terminal. It compares two synthetic questions per language. This measures the combined synthesizer and recognizer on those clips only. To compare natural speech, run `python evaluate_speech.py --fleurs`. The optional check streams the first four eligible test recordings per language from [Google FLEURS](https://huggingface.co/datasets/google/fleurs) (CC BY 4.0). It measures word substitutions, deletions and insertions divided by reference words after simple punctuation and Unicode normalization. This small read-speech sample does not represent field conditions or code-mixed farming queries.
+
+## Vision readiness
 
 The service loads both weights during startup. Startup fails with a clear error if either weight is missing or is not a YOLO detection model. Readiness is reported by `GET http://127.0.0.1:8000/health`:
 

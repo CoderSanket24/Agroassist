@@ -16,6 +16,7 @@ import com.codersanket.agroassist.dto.FarmerRegisterRequest;
 import com.codersanket.agroassist.dto.WeatherForecastResponse;
 import com.codersanket.agroassist.service.AtlasVectorSearchService;
 import com.codersanket.agroassist.service.DiseaseDetectionService;
+import com.codersanket.agroassist.service.SpeechService;
 import com.codersanket.agroassist.service.WeatherService;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +41,59 @@ class FarmerWorkflowTest {
     @MockitoBean AtlasVectorSearchService search;
     @MockitoBean WeatherService weather;
     @MockitoBean DiseaseDetectionService disease;
+    @MockitoBean SpeechService speech;
+
+    @Test
+    void speechRequiresAuthenticationAndValidLanguageAndDoesNotCreateAnAdvisory() throws Exception {
+        String token = register("9100000007");
+        String endpoint = "/api/v1/speech/transcribe";
+        http.perform(multipart(endpoint).file("audio", new byte[]{1}).param("language", "mr"))
+                .andExpect(status().isUnauthorized());
+        http.perform(multipart(endpoint).file("audio", new byte[]{1}).param("language", "xx")
+                        .header("Authorization", token)).andExpect(status().isBadRequest());
+        when(speech.transcribe(any(), eq("mr"))).thenReturn(new SpeechService.Transcript("भात", "mr"));
+        http.perform(multipart(endpoint).file("audio", new byte[]{1}).param("language", "mr")
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("भात"))
+                .andExpect(jsonPath("$.language").value("mr"));
+        String play = "/api/v1/speech/synthesize";
+        http.perform(post(play).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"language\":\"hi\",\"text\":\"धान\"}")).andExpect(status().isUnauthorized());
+        http.perform(post(play).contentType(MediaType.APPLICATION_JSON).header("Authorization", token)
+                        .content("{\"language\":\"hi\",\"text\":\" \"}")).andExpect(status().isBadRequest());
+        when(speech.synthesize(new SpeechService.PlaybackRequest("hi", "धान"))).thenReturn(new byte[]{1, 2});
+        http.perform(post(play).contentType(MediaType.APPLICATION_JSON).header("Authorization", token)
+                        .content("{\"language\":\"hi\",\"text\":\"धान\"}")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("audio/wav"));
+        http.perform(get("/api/v1/dashboard").header("Authorization", token))
+                .andExpect(jsonPath("$.activitySummary.totalActivityCount").value(0));
+    }
+
+    @Test
+    void explicitLoginLanguageOnlyChangesAfterSuccessfulAuthentication() throws Exception {
+        String phone = "9100000006";
+        String password = UUID.randomUUID().toString();
+        var registration = new FarmerRegisterRequest("Farmer", phone, password, null, "mr");
+        http.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(registration))).andExpect(status().isCreated());
+        loginWithLanguage(phone, "wrong-password", "hi").andExpect(status().isUnauthorized());
+        loginWithLanguage(phone, password, "xx").andExpect(status().isBadRequest());
+        loginWithLanguage(phone, password, null).andExpect(jsonPath("$.preferredLanguage").value("mr"));
+        loginWithLanguage(phone, password, "hi").andExpect(jsonPath("$.preferredLanguage").value("hi"));
+        loginWithLanguage(phone, password, null).andExpect(jsonPath("$.preferredLanguage").value("hi"));
+        loginWithLanguage(phone, password, "en").andExpect(jsonPath("$.preferredLanguage").value("en"));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions loginWithLanguage(
+            String phone, String password, String language) throws Exception {
+        var payload = new java.util.HashMap<String, String>();
+        payload.put("phone", phone);
+        payload.put("password", password);
+        if (language != null) payload.put("preferredLanguage", language);
+        return http.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(payload)));
+    }
 
     @Test
     void languageSurvivesLoginAndRoutesDiseaseAdvice() throws Exception {

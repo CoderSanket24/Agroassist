@@ -18,6 +18,15 @@ export function speechLocale(language, installed = []) {
     || preferred;
 }
 
+// Android reports both a missing language pack and an unsupported language as
+// "language-not-supported". Only code 13 has a downloadable pack.
+export function recognitionAction({ error, code }, platform) {
+  if (error === 'not-allowed' || (platform === 'android' && code === 9)) return 'settings';
+  if (error === 'language-not-supported' && platform === 'android' && code === 13) return 'download';
+  if (error === 'language-not-supported' || error === 'service-not-allowed') return 'server';
+  return 'retry';
+}
+
 export function appendTranscript(original, transcript) {
   return [original.trim(), transcript.trim()].filter(Boolean).join(' ').slice(0, 2000);
 }
@@ -68,7 +77,7 @@ export function createAnswerReader(speech) {
       if (active !== run) return;
       const tags = (voices || []).map(voice => voice.language).filter(Boolean);
       locale = speechLocale(language, tags);
-      if (tags.length && !tags.some(tag => tag.replaceAll('_', '-') === locale)) return finish(onFailure);
+      if ((language !== 'en' || tags.length) && !tags.some(tag => tag.replaceAll('_', '-') === locale)) return finish(onFailure);
     }
     const next = (index) => {
       if (active !== run) return;

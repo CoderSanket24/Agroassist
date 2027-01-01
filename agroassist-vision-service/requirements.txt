@@ -1,5 +1,10 @@
 fastapi
+httpx>=0.27,<1
 uvicorn
 ultralytics
 python-multipart
 pillow
+faster-whisper==1.2.1
+av==16.1.0
+numpy
+espeakng-loader==0.2.4

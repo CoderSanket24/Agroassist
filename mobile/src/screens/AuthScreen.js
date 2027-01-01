@@ -18,6 +18,8 @@ const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E
 
 export default function AuthScreen({ onAuthenticated, onLanguageChange }) {
   const { language, t } = useLanguage();
+  // A default displayed language must not overwrite an existing account preference.
+  const [selectedLanguage, setSelectedLanguage] = useState(undefined);
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -47,7 +49,7 @@ export default function AuthScreen({ onAuthenticated, onLanguageChange }) {
     try {
       const payload = isRegistering
         ? { name: name.trim(), phone: normalizedPhone, password, district: district.trim() || null, preferredLanguage: languageCode(language) }
-        : { phone: normalizedPhone, password };
+        : { phone: normalizedPhone, password, preferredLanguage: selectedLanguage };
       const result = await apiRequest(isRegistering ? '/api/v1/auth/register' : '/api/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -73,7 +75,10 @@ export default function AuthScreen({ onAuthenticated, onLanguageChange }) {
           <Text style={styles.brandName}>Agroassist</Text>
         </View>
 
-        <LanguagePicker value={language} onChange={onLanguageChange} disabled={busy} />
+        <LanguagePicker value={language} disabled={busy} onChange={code => {
+          setSelectedLanguage(code);
+          onLanguageChange(code);
+        }} />
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>{t('YOUR FARM, BETTER SUPPORTED')}</Text>
           <Text style={styles.heading}>{isRegistering ? t('Let’s get your farm started.') : t('Good to have you back.')}</Text>
