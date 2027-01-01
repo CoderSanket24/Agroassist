@@ -1,7 +1,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendTranscript, createAnswerReader, englishLocale, recognitionAction, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, englishLocale, microphoneAccess, recognitionAction, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
 import { plainText } from '../src/advisory/plainText.mjs';
+
+test('starting local recording reuses the permission already granted to Speak', async () => {
+  const audio = {
+    getRecordingPermissionsAsync: async () => ({ granted: true }),
+    requestRecordingPermissionsAsync: assert.fail,
+  };
+  assert.equal(await microphoneAccess(audio, { currentState: 'active' }, {}), 'granted');
+  assert.equal(await microphoneAccess(audio, { currentState: 'background' }, {}), 'cancelled');
+});
+
+test('permission prompt may briefly hide the app before recording starts', async () => {
+  const run = {};
+  const app = { currentState: 'active' };
+  const audio = {
+    getRecordingPermissionsAsync: async () => ({ granted: false, canAskAgain: true }),
+    requestRecordingPermissionsAsync: async () => {
+      app.currentState = 'background';
+      assert.equal(run.requestingPermission, true);
+      app.currentState = 'active';
+      return { granted: true };
+    },
+  };
+  assert.equal(await microphoneAccess(audio, app, run), 'granted');
+  assert.equal(run.requestingPermission, false);
+});
+
+test('microphone access respects denial, leaving the screen and an inactive app', async () => {
+  const app = { currentState: 'active' };
+  const run = {};
+  const audio = {
+    getRecordingPermissionsAsync: async () => ({ granted: false, canAskAgain: false }),
+    requestRecordingPermissionsAsync: assert.fail,
+  };
+  assert.equal(await microphoneAccess(audio, app, run), 'denied');
+  audio.getRecordingPermissionsAsync = async () => ({ granted: false, canAskAgain: true });
+  audio.requestRecordingPermissionsAsync = async () => ({ granted: false });
+  assert.equal(await microphoneAccess(audio, app, run), 'denied');
+  audio.requestRecordingPermissionsAsync = async () => {
+    app.currentState = 'background';
+    return { granted: true };
+  };
+  assert.equal(await microphoneAccess(audio, app, run), 'retry');
+  assert.equal(run.requestingPermission, false);
+  app.currentState = 'active';
+  audio.requestRecordingPermissionsAsync = async () => {
+    run.cancelled = true;
+    return { granted: true };
+  };
+  assert.equal(await microphoneAccess(audio, app, run), 'cancelled');
+});
 
 test('removes bold formatting from spoken and displayed advice without changing the content', () => {
   assert.equal(plainText('- **Seedlings:** Spots\n- **Leaves:** Rings'), '- Seedlings: Spots\n- Leaves: Rings');

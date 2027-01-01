@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { apiRequest } from '../api/client';
-import { splitForSpeech } from './voice.mjs';
+import { microphoneAccess, splitForSpeech } from './voice.mjs';
 
 // Older development builds still support typing and on-device speech.
 const Audio = Platform.OS !== 'web' && requireOptionalNativeModule('ExpoAudio') ? require('expo-audio') : null;
@@ -21,7 +21,7 @@ function clearPlayer(run) {
   run.subscription = run.player = run.file = null;
 }
 
-export default function useServerSpeech({ token, onText, onError, onDenied, onPlaybackError }) {
+export default function useServerSpeech({ token, onText, onError, onDenied, onStartError, onPlaybackError }) {
   const [phase, setPhase] = useState('idle');
   const [playing, setPlaying] = useState(false);
   const capture = useRef(null);
@@ -131,9 +131,10 @@ export default function useServerSpeech({ token, onText, onError, onDenied, onPl
     capture.current = run;
     setPhase('starting');
     try {
-      const permission = await Audio.requestRecordingPermissionsAsync();
-      if (run.cancelled) return;
-      if (!permission.granted) return onDenied();
+      const access = await microphoneAccess(Audio, AppState, run);
+      if (run.cancelled || access === 'cancelled') return;
+      if (access === 'denied') return onDenied();
+      if (access === 'retry') return onStartError();
       await Audio.setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       if (run.cancelled) return;
       const options = Audio.RecordingPresets.HIGH_QUALITY;
@@ -143,13 +144,15 @@ export default function useServerSpeech({ token, onText, onError, onDenied, onPl
       });
       await run.recorder.prepareToRecordAsync();
       run.file = new Files.File(run.recorder.uri);
-      if (run.cancelled) return;
+      if (run.cancelled || AppState.currentState !== 'active') return;
       run.recorder.record({ forDuration: 30 });
+      if (!run.recorder.isRecording) return onStartError();
       run.ready = true;
       setPhase('recording');
       run.timer = setTimeout(() => stop(false), 29000);
-    } catch {
-      if (!run.cancelled) onError();
+    } catch (error) {
+      if (__DEV__) console.warn('Agroassist recorder could not start', error.code ?? error.name);
+      if (!run.cancelled) onStartError();
     } finally {
       if (!run.ready) {
         await closeRecorder(run);
@@ -161,7 +164,8 @@ export default function useServerSpeech({ token, onText, onError, onDenied, onPl
   useEffect(() => {
     const listener = AppState.addEventListener('change', state => {
       if (state === 'background') {
-        cancel();
+        // The permission dialog can hide the activity. No recorder exists yet.
+        if (!capture.current?.requestingPermission) cancel();
         stopPlayback();
       }
     });
