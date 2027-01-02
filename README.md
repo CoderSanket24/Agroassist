@@ -49,7 +49,7 @@ See the [retrieval results and evaluation steps](evaluation/multilingual.md) and
 
 ## English reliability evaluation
 
-**Ask** looks for sources first. If none supports a low-risk farming question, the configured model can offer a short general answer. A warning in the selected language appears and plays before that answer. It has no citations or confidence score. Disease screening still requires sources for management guidance. This uses the existing provider quota and can take an extra request if the model first declines to use the retrieved passages.
+**Ask** looks for sources first. If none supports a low-risk farming question, the configured model can offer a short general answer. A warning in the selected language appears and plays before that answer. It has no citations or confidence score. Disease screening still requires sources for management guidance. Each model request uses the existing provider quota. A general answer can follow an unsuccessful evidence check and can be retried once if it is too long or includes numbers.
 
 The [comparison guide](evaluation/README.md) explains how to compare the same model with and without retrieval. The [Phase 5 results](evaluation/phase-5.md) cover five language variants, district-specific retrieval and voice input. The benchmark keeps the general answer option off for its RAG comparison. The [Atlas retrieval checks](knowledge-base/README.md#checking-english-retrieval) test the wider collection separately.
 
