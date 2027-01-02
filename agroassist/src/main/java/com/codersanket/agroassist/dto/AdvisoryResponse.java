@@ -11,5 +11,6 @@ public record AdvisoryResponse(
         String whyThisAdvice,
         List<AdvisoryCitation> citations,
         boolean needsMoreContext,
-        boolean sourceOnly) {
+        boolean sourceOnly,
+        boolean generalAi) {
 }

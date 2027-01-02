@@ -26,7 +26,7 @@ public class AdvisoryController {
 
     @PostMapping
     public AdvisoryResponse ask(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AdvisoryRequest request) {
-        AdvisoryResponse response = advisoryService.answer(request);
+        AdvisoryResponse response = advisoryService.answerForAsk(request);
         dashboardService.recordAdvisory(jwt.getSubject(), request);
         return response;
     }

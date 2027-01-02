@@ -1,6 +1,7 @@
 package com.codersanket.agroassist.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.codersanket.agroassist.dto.AdvisoryCitation;
@@ -18,6 +19,31 @@ import tools.jackson.databind.ObjectMapper;
 /** Paired retrieval checks. An unsupported question can still have a related passage. */
 class MultilingualRetrievalIT {
     @Test
+    void checkContextSetAfterTopicSelection() throws Exception {
+        var json = new ObjectMapper();
+        var rows = json.readTree(Path.of("../evaluation/context-cases.json").toFile());
+        try (var model = CachedModel.open()) {
+            var service = new AdvisoryService(new PublicSummarySearch(model, 5), null, 0.45);
+            for (String variant : List.of("en", "hi", "mr", "mixed", "roman")) {
+                for (var row : rows) {
+                    var data = row.get(variant);
+                    var context = new AdvisoryContext(data.get(1).asString(), data.get(2).asString(),
+                            data.get(3).asString(), data.get(4).asString());
+                    var language = List.of("en", "hi").contains(variant) ? variant : "mr";
+                    var hits = service.retrieve(new AdvisoryRequest(data.get(0).asString(), language, context));
+                    String key = variant + " " + row.get("id").asString();
+                    if (row.get("answerable").asBoolean()) {
+                        assertFalse(hits.isEmpty(), key);
+                        assertTrue(matches(row, hits.getFirst().citation()), key);
+                    } else {
+                        assertTrue(hits.isEmpty(), key);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     @EnabledIfEnvironmentVariable(named = "AGROASSIST_MULTILINGUAL_ATLAS", matches = "true")
     void checkLiveIndexWithoutCallingGeneration() throws Exception {
         var env = System.getenv();
@@ -28,6 +54,16 @@ class MultilingualRetrievalIT {
                     env.getOrDefault("MONGODB_VECTOR_INDEX", "agroassist_vector_index"), 5, 384);
             var json = new ObjectMapper();
             var root = Path.of("../evaluation");
+            var service = new AdvisoryService(search, null, 0.45);
+            for (var question : List.of(
+                    new AdvisoryRequest("गेहूँ की खेती कब शुरू कर सकते हैं?", "hi", null),
+                    new AdvisoryRequest("गव्हाची पेरणी कधी करावी?", "mr", null),
+                    new AdvisoryRequest("When can I start farming wheat?", "en", null))) {
+                var matches = service.retrieve(question);
+                System.out.printf("ATLAS wheat %s eligible=%d%n", question.language(), matches.size());
+                assertTrue(matches.stream().noneMatch(hit -> hit.topics().contains("plant-pathology")
+                        && !hit.topics().contains("sowing") && !hit.topics().contains("planting")));
+            }
             var cases = json.readTree(root.resolve("cases.json").toFile());
             var translations = json.readTree(root.resolve("multilingual-cases.json").toFile());
             for (String variant : List.of("hi", "mr", "mixed", "roman")) {
@@ -38,7 +74,7 @@ class MultilingualRetrievalIT {
                     var input = translations.get(i).get(variant);
                     var request = new AdvisoryRequest(input.get("question").asString(), variant.equals("hi") ? "hi" : "mr",
                             json.treeToValue(input.get("context"), AdvisoryContext.class));
-                    var results = MultilingualQueries.retrieve(request, search, 0.45);
+                    var results = service.retrieve(request);
                     total++;
                     if (results.stream().anyMatch(r -> r.score() >= 0.45 && matches(row, r.citation()))) hits++;
                     else System.out.printf("ATLAS miss %s %s%n", variant, row.get("id").asString());

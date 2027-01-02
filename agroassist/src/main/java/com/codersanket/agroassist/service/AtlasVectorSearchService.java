@@ -140,7 +140,8 @@ public class AtlasVectorSearchService implements AdvisorySearch {
                         rawPage == null ? null : rawPage.intValue(),
                         text,
                         metadata.getBoolean("summary", false));
-                chunks.add(new RetrievedChunk(chunkId, text, citation, score));
+                chunks.add(new RetrievedChunk(chunkId, text, citation, score,
+                        metadata.getList("topics", String.class, List.of())));
                 if (chunks.size() == topK) break;
             }
             return chunks;

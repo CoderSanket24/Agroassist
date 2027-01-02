@@ -40,20 +40,32 @@ public class AdvisoryService {
     }
 
     public AdvisoryResponse answer(AdvisoryRequest request) {
-        return answer(request, true);
+        return answer(request, Mode.GROUNDED, retrieve(request));
     }
 
-    // Evaluation disables reading material on provider errors to count failures accurately.
-    AdvisoryResponse answer(AdvisoryRequest request, boolean allowSourceOnly) {
-        String language = request.language() == null ? "en" : request.language();
-        AdvisoryContext context = request.context();
-        List<RetrievedChunk> retrieved = MultilingualQueries.retrieve(request, vectorSearchService, minimumScore);
-        List<RetrievedChunk> relevant = retrieved.stream()
+    public AdvisoryResponse answerForAsk(AdvisoryRequest request) {
+        return answer(request, Mode.ASK, retrieve(request));
+    }
+
+    private enum Mode { ASK, GROUNDED, EVALUATION }
+
+    List<RetrievedChunk> retrieve(AdvisoryRequest request) {
+        var relevant = MultilingualQueries.retrieve(request, vectorSearchService, minimumScore).stream()
                 .filter(chunk -> chunk.score() >= minimumScore)
                 .toList();
+        return MultilingualQueries.focus(request, relevant);
+    }
 
+    // Keep the comparison strictly grounded and count provider failures separately.
+    AdvisoryResponse evaluate(AdvisoryRequest request, List<RetrievedChunk> relevant) {
+        return answer(request, Mode.EVALUATION, relevant);
+    }
+
+    private AdvisoryResponse answer(AdvisoryRequest request, Mode mode, List<RetrievedChunk> relevant) {
+        String language = request.language() == null ? "en" : request.language();
+        AdvisoryContext context = request.context();
         if (relevant.isEmpty()) {
-            return noEvidenceResponse(language);
+            return missingEvidence(request, language, mode);
         }
 
         AdvisoryAnswerClient.GeneratedAdvisory generated;
@@ -62,7 +74,7 @@ public class AdvisoryService {
         } catch (ResponseStatusException failure) {
             // Only public summaries with an exact local translation can be shown as reading material.
             // Fail closed on invalid model citations, unsupported numbers or a weak retrieval.
-            if (allowSourceOnly && !"en".equals(language) && relevant.getFirst().score() >= 0.75
+            if (mode != Mode.EVALUATION && !"en".equals(language) && relevant.getFirst().score() >= 0.75
                     && failure.getCause() instanceof RestClientException cause
                     && !(cause instanceof RestClientResponseException http
                     && Set.of(401, 403, 404).contains(http.getStatusCode().value()))) {
@@ -72,6 +84,7 @@ public class AdvisoryService {
             }
             throw failure;
         }
+        if (generated.evidenceMissing()) return missingEvidence(request, language, mode);
         Set<String> retrievedIds = relevant.stream().map(RetrievedChunk::chunkId).collect(Collectors.toSet());
         Set<String> citedIds = Set.copyOf(generated.citedChunkIds());
         if (citedIds.isEmpty() || !retrievedIds.containsAll(citedIds)) {
@@ -92,7 +105,22 @@ public class AdvisoryService {
                 confidence(score, language),
                 generated.whyThisAdvice(),
                 citations,
-                generated.needsMoreContext(), false);
+                generated.needsMoreContext(), false, false);
+    }
+
+    private AdvisoryResponse missingEvidence(AdvisoryRequest request, String language, Mode mode) {
+        if (mode == Mode.ASK && GeneralAdvice.eligible(request)) {
+            try {
+                String answer = answerClient.generalAnswer(request.question(), language, toContextMap(request.context()));
+                if (answer != null) {
+                    return new AdvisoryResponse(UUID.randomUUID(), answer, language, null,
+                            GeneralAdvice.warning(language), List.of(), true, false, true);
+                }
+            } catch (ResponseStatusException unavailable) {
+                // The extra model call is optional. Keep the original evidence limitation.
+            }
+        }
+        return noEvidenceResponse(language);
     }
 
     static Map<String, String> toContextMap(AdvisoryContext context) {
@@ -132,7 +160,7 @@ public class AdvisoryService {
                 ? "आपके सवाल का व्यक्तिगत जवाब उपलब्ध नहीं है। यह सबसे नज़दीकी स्रोत का सार है। स्थानीय कृषि अधिकारी से पुष्टि करें।"
                 : "तुमच्या प्रश्नाचे वैयक्तिक उत्तर उपलब्ध नाही. हा सर्वाधिक जुळणाऱ्या स्रोताचा सारांश आहे. स्थानिक कृषी अधिकाऱ्यांकडून खात्री करा.";
         return new AdvisoryResponse(UUID.randomUUID(), label + "\n\n" + translation, language,
-                confidence(chunk.score(), language), why, List.of(chunk.citation()), true, true);
+                confidence(chunk.score(), language), why, List.of(chunk.citation()), true, true, false);
     }
 
     private AdvisoryResponse noEvidenceResponse(String language) {
@@ -142,16 +170,16 @@ public class AdvisoryService {
             default -> "I could not find enough evidence for this question. Try a more specific question or check the crop, stage, season and district.";
         };
         String why = switch (language) {
-            case "hi" -> "कोई भी प्राप्त स्रोत अंश प्रासंगिकता सीमा तक नहीं पहुंचा, इसलिए सलाह नहीं बनाई गई।";
-            case "mr" -> "मिळालेल्या स्रोतांपैकी कोणताही आवश्यक संबंधितता मर्यादेपर्यंत पोहोचला नाही, म्हणून सल्ला तयार केला नाही.";
-            default -> "No available passage matched the farm context and relevance requirements.";
+            case "hi" -> "उपलब्ध स्रोतों में इस सवाल और आपके खेत की स्थिति के लिए पर्याप्त जानकारी नहीं थी।";
+            case "mr" -> "या प्रश्नासाठी आणि तुमच्या शेताच्या परिस्थितीसाठी उपलब्ध स्रोतांमध्ये पुरेशी माहिती नव्हती.";
+            default -> "The available passages did not answer this question for the given farm context.";
         };
         return new AdvisoryResponse(UUID.randomUUID(), answer, language,
                 new AdvisoryConfidence(0.0, "low", switch (language) {
                     case "hi" -> "आकलन के लिए कोई सत्यापित स्रोत नहीं मिला।";
                     case "mr" -> "गुणांकनासाठी पडताळलेले स्रोत मिळाले नाहीत.";
                     default -> NO_MATCH_BASIS;
-                }), why, List.of(), true, false);
+                }), why, List.of(), true, false, false);
     }
 
     private AdvisoryResponse noCitationResponse(String language) {
@@ -162,6 +190,6 @@ public class AdvisoryService {
             default -> "The generated answer could not be tied to the retrieved sources, so it was not shown.";
         };
         return new AdvisoryResponse(response.advisoryId(), response.answer(), response.language(),
-                response.confidence(), explanation, response.citations(), true, false);
+                response.confidence(), explanation, response.citations(), true, false, false);
     }
 }

@@ -17,9 +17,9 @@ import {
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { apiRequest } from '../api/client';
-import { appendTranscript, createAnswerReader, recognitionAction, speechLocale } from '../advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, recognitionAction, speechHints, speechLocale } from '../advisory/voice.mjs';
 import useServerSpeech from '../advisory/useServerSpeech';
-import { plainText } from '../advisory/plainText.mjs';
+import { plainText, spokenAnswer } from '../advisory/plainText.mjs';
 import RecentQuestions, { entryDetails } from '../advisory/RecentQuestions';
 
 const COLORS = { ink: '#183D2B', green: '#28734A', muted: '#6C7C70', line: '#E0E8DD', paper: '#F5F7F1', white: '#FFFFFF', paleGreen: '#E7F1E6', amber: '#F5E8C9', error: '#A33A2B' };
@@ -61,7 +61,7 @@ export default function AdvisoryScreen({ token, history }) {
     token,
     onText(text) {
       setQuestion(current => appendTranscript(current, text));
-      setVoiceStatus('Voice input added. Review it before sending.');
+      setVoiceStatus('Check crop names and numbers before sending. Tap the text to correct it.');
     },
     onDenied() {
       setShowSettings(true);
@@ -113,7 +113,7 @@ export default function AdvisoryScreen({ token, history }) {
     const transcript = event.results?.[0]?.transcript?.trim();
     if (!transcript) return;
     setQuestion(appendTranscript(voiceBaseRef.current, transcript));
-    setVoiceStatus(event.isFinal ? 'Voice input added. Review it before sending.' : 'Listening…');
+    setVoiceStatus(event.isFinal ? 'Check crop names and numbers before sending. Tap the text to correct it.' : 'Listening…');
   });
   useSpeechRecognitionEvent('error', (event) => {
     if (!mountedRef.current || event.error === 'aborted') return;
@@ -191,6 +191,7 @@ export default function AdvisoryScreen({ token, history }) {
       setListening(true);
       ExpoSpeechRecognitionModule.start({
         lang: locale,
+        contextualStrings: speechHints(answerLanguage, context),
         interimResults: true,
         continuous: false,
         requiresOnDeviceRecognition: true,
@@ -287,7 +288,7 @@ export default function AdvisoryScreen({ token, history }) {
 
     setPlaybackError('');
     setSpeaking(true);
-    reader.read(response.answer, () => setSpeaking(false), () => {
+    reader.read(spokenAnswer(response), () => setSpeaking(false), () => {
       setSpeaking(false);
       setPlaybackError('Could not read this answer aloud. Check the selected voice in your text-to-speech settings.');
     }, languageCode(response.language));
@@ -348,11 +349,13 @@ export default function AdvisoryScreen({ token, history }) {
     return () => back.remove();
   }, [savedEntry]);
 
-  const confidence = response?.confidence;
+  const confidence = response?.generalAi ? null : response?.confidence;
+  const badge = response?.generalAi ? 'GENERAL AI ANSWER' : response?.sourceOnly ? 'RELATED SOURCE'
+    : response?.needsMoreContext ? 'EVIDENCE LIMITED' : 'ADVISORY';
 
   const form = (
     <>
-      <Text style={styles.eyebrow}>{t('SOURCE-GROUNDED FARMING HELP')}</Text>
+      <Text style={styles.eyebrow}>{t('FARMING HELP')}</Text>
       <View style={styles.savedActions}>
         <Text style={styles.heading}>{t('Ask an advisor')}</Text>
         {!!history && (
@@ -484,8 +487,9 @@ export default function AdvisoryScreen({ token, history }) {
           onPress={ask}
           disabled={busy || voiceBusy || !question.trim()}
         >
-          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>{t('Find grounded advice  →')}</Text>}
+          {busy ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.askButtonText}>{t('Get advice  →')}</Text>}
         </TouchableOpacity>
+        <Text style={styles.aiNote}>{t('We check sources first. If none answer your question, you may see a general AI answer.')}</Text>
       </View>
     </>
   );
@@ -521,7 +525,7 @@ export default function AdvisoryScreen({ token, history }) {
         <View style={styles.results}>
           <View style={[styles.answerCard, response.needsMoreContext && styles.cautionCard]}>
             <View style={styles.answerHeader}>
-              <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{response.sourceOnly ? t('RELATED SOURCE') : response.needsMoreContext ? t('EVIDENCE LIMITED') : t('ADVISORY')}</Text></View>
+              <View style={styles.answerBadge}><Text style={styles.answerBadgeText}>{t(badge)}</Text></View>
               <TouchableOpacity accessibilityRole="button" onPress={toggleSpeech} disabled={voiceBusy}
                 style={[styles.speakButton, voiceBusy && styles.askButtonDisabled]}>
                 <Text style={styles.speakIcon}>{speaking || server.playing ? '■' : '◖'}</Text>
@@ -533,14 +537,15 @@ export default function AdvisoryScreen({ token, history }) {
                 <Text accessibilityRole="alert" style={styles.limitationText}>{t(playbackError)}</Text>
                 {server.available && !speaking && (
                   <TouchableOpacity accessibilityRole="button" style={styles.modelButton} disabled={voiceBusy}
-                    onPress={() => server.play(response.answer, languageCode(response.language))}>
+                    onPress={() => server.play(spokenAnswer(response), languageCode(response.language))}>
                     <Text style={styles.modelButtonText}>{t('Read aloud using Agroassist server')}</Text>
                   </TouchableOpacity>
                 )}
               </>
             )}
+            {response.generalAi && <Text accessibilityRole="alert" style={styles.aiWarning}>{response.whyThisAdvice}</Text>}
             <Text style={styles.answerText}>{response.answer}</Text>
-            {response.needsMoreContext && !response.sourceOnly && (
+            {response.needsMoreContext && !response.sourceOnly && !response.generalAi && (
               <Text style={styles.limitationText}>{t('The available sources did not provide enough evidence for a specific recommendation. Add more crop details or consult a local agriculture officer before taking action.')}</Text>
             )}
           </View>
@@ -559,7 +564,7 @@ export default function AdvisoryScreen({ token, history }) {
             </View>
           )}
 
-          {!!response.whyThisAdvice && (
+          {!!response.whyThisAdvice && !response.generalAi && (
             <View style={styles.whyCard}>
               <View style={styles.whyIcon}><Text style={styles.whyGlyph}>i</Text></View>
               <View style={styles.whyCopy}>
@@ -569,13 +574,13 @@ export default function AdvisoryScreen({ token, history }) {
             </View>
           )}
 
-          <View style={styles.sourcesHeading}>
+          {!response.generalAi && <View style={styles.sourcesHeading}>
             <View>
               <Text style={styles.resultsTitle}>{t('Sources used')}</Text>
               <Text style={styles.resultsSubtitle}>{t('Passages that support this answer')}</Text>
             </View>
             <Text style={styles.sourceCount}>{response.citations?.length || 0}</Text>
-          </View>
+          </View>}
           {response.citations?.length ? (
             <View style={styles.sourceList}>
               {response.citations.map((citation, index) => (
@@ -596,10 +601,10 @@ export default function AdvisoryScreen({ token, history }) {
                 </View>
               ))}
             </View>
-          ) : (
+          ) : !response.generalAi && (
             <View style={styles.noSources}><Text style={styles.noSourcesText}>{t('No supporting citations were returned for this answer.')}</Text></View>
           )}
-          <Text style={styles.disclaimer}>{t('Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.')}</Text>
+          {!response.generalAi && <Text style={styles.disclaimer}>{t('Use this as guidance, confirm the issue in the field, and follow local agricultural advice for treatment decisions.')}</Text>}
         </View>
       )}
       {!!history && !savedEntry && (
@@ -672,6 +677,8 @@ const styles = StyleSheet.create({
   speakIcon: { color: '#D6E8D4', fontSize: 14 },
   speakText: { color: '#D6E8D4', fontSize: 11, fontWeight: '700' },
   answerText: { color: COLORS.white, fontSize: 15, lineHeight: 23 },
+  aiWarning: { color: '#FFF1C5', fontWeight: '600', fontSize: 14, lineHeight: 21, marginBottom: 14 },
+  aiNote: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginTop: 10 },
   limitationText: { color: '#F2E4B7', fontSize: 11, lineHeight: 17, marginTop: 13, paddingTop: 12, borderTopWidth: 1, borderTopColor: '#706A4F' },
   confidenceCard: { backgroundColor: COLORS.white, borderColor: COLORS.line, borderWidth: 1, borderRadius: 17, padding: 15, marginTop: 11 },
   confidenceTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

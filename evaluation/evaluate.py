@@ -86,7 +86,7 @@ def settings(env):
     files = [ROOT / "knowledge-base/sources.json", HERE / "cases.json"]
     files.append(SPRING / "src/main/resources/summary-translations.json")
     files.extend(sorted((ROOT / "knowledge-base/documents").glob("*.json")))
-    for tree, names in [("main", ["AdvisoryService", "MultilingualQueries", "RegionalEvidence",
+    for tree, names in [("main", ["AdvisoryService", "MultilingualQueries", "RegionalEvidence", "RetrievedChunk",
                                   "AtlasVectorSearchService", "AdvisoryAnswerClient",
                                   "AdvisoryModelConfig", provider.title() + "AnswerClient"]),
                         ("test", ["AdvisoryComparisonIT", "PublicSummarySearch", "CachedModel"])]:
@@ -109,7 +109,15 @@ def prepare(folder, cases, config):
     save(folder / "settings.json", {**config, "startedAt": datetime.now(timezone.utc).isoformat()})
 
 
-def variant_cases(variant):
+def variant_cases(variant, context_set=False):
+    if context_set:
+        rows = []
+        for case in load(HERE / "context-cases.json"):
+            question, *fields = case[variant]
+            rows.append({**{k: case[k] for k in ("id", "reference", "source", "page", "answerable")},
+                         "question": question, "language": variant if variant in ("en", "hi") else "mr",
+                         "context": dict(zip(("crop", "growthStage", "season", "district"), fields, strict=True))})
+        return rows
     cases = load(HERE / "cases.json")
     if variant == "en":
         return cases
@@ -123,7 +131,7 @@ def variant_cases(variant):
              "language": "hi" if variant == "hi" else "mr"} for case, row in zip(cases, translated)]
 
 
-def run(folder, limit, provider=None, variant="en"):
+def run(folder, limit, provider=None, variant="en", context_set=False):
     from dotenv import dotenv_values
 
     values = {k: v for k, v in dotenv_values(ROOT / ".env").items()
@@ -141,7 +149,9 @@ def run(folder, limit, provider=None, variant="en"):
     for other in PROVIDERS:
         if other != config["provider"]:
             env.pop(other.upper() + "_API_KEY", None)
-    cases = variant_cases(variant)
+    cases = variant_cases(variant, context_set)
+    if context_set:
+        config["dataset"] = "context"
     if variant != "en":
         config["variant"] = variant
     validate_cases(cases)
@@ -220,6 +230,7 @@ def main():
     collect.add_argument("--provider", choices=PROVIDERS, help="Pin the provider for both modes")
     collect.add_argument("--variant", choices=("en", "hi", "mr", "mixed", "roman"), default="en")
     collect.add_argument("--limit", type=int, help="Use just the first N cases")
+    collect.add_argument("--context-set", action="store_true", help="Use the Phase 5 paired district and crop questions")
     actions.add_parser("review", help="Prepare the offline review worksheet").add_argument("name")
     actions.add_parser("report", help="Score matched reviewed cases offline").add_argument("name")
     args = parser.parse_args()
@@ -227,7 +238,7 @@ def main():
         parser.error("Use letters, digits, hyphens and underscores in a run name")
     folder = RUNS / args.name
     if args.action == "run":
-        run(folder, args.limit, args.provider, args.variant)
+        run(folder, args.limit, args.provider, args.variant, args.context_set)
     elif args.action == "review":
         review(folder)
     else:

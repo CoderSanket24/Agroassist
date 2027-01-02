@@ -37,7 +37,9 @@ class MultilingualQueriesTest {
             var q = new AdvisoryRequest("भाताची " + stage + " कधी करावी?", "mr", null);
             var calls = new ArrayList<AdvisoryRequest>();
             MultilingualQueries.retrieve(q, r -> { calls.add(r); return List.of(); }, 0.45);
-            assertEquals(List.of(q, new AdvisoryRequest(q.question() + " rice sowing", "mr", null)), calls);
+            var context = new AdvisoryContext("rice", null, null, null);
+            assertEquals(List.of(new AdvisoryRequest(q.question(), "mr", context),
+                    new AdvisoryRequest(q.question() + " rice sowing", "mr", context)), calls);
         }
     }
 

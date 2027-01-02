@@ -46,7 +46,9 @@ export default function RecentQuestions({ history, onOpen, onLayout, disabled })
               onPress={() => onOpen(entry)} style={[styles.row, index > 0 && styles.divider]}>
               <View style={styles.copy}>
                 <Text style={styles.question} numberOfLines={2}>{entry.question}</Text>
-                <Text style={styles.details} numberOfLines={1}>{entryDetails(entry)}</Text>
+                <Text style={styles.details} numberOfLines={1}>
+                  {entry.response.generalAi ? t('GENERAL AI ANSWER') + ' · ' : ''}{entryDetails(entry)}
+                </Text>
               </View>
               <Text style={styles.arrow}>›</Text>
             </TouchableOpacity>
