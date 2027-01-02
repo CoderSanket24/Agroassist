@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createAdvisoryHistory } from '../src/advisory/history.mjs';
+import { spokenAnswer } from '../src/advisory/plainText.mjs';
 
 function memoryStorage() {
   const data = new Map();
@@ -40,6 +41,19 @@ test('reopens a question, farm context and cited answer after reload for the sam
   assert.equal(storage.data.size, 1);
   assert.deepEqual(second.snapshot().entries, []);
   assert.throws(() => createAdvisoryHistory(storage, undefined));
+});
+
+test('an uncited answer keeps its spoken warning after a reload without altering older answers', async () => {
+  const storage = memoryStorage();
+  const saved = { ...response(2), language: 'hi', generalAi: true, confidence: null,
+    citations: [], whyThisAdvice: 'यह सामान्य जवाब गलत हो सकता है।', answer: 'स्थानीय मौसम देखें।' };
+  await createAdvisoryHistory(storage, 'farmer-1').add('गेहूँ कब बोएं?', {}, saved);
+  const reopened = createAdvisoryHistory(storage, 'farmer-1');
+  await reopened.load();
+  const [{ response: answer }] = reopened.snapshot().entries;
+  assert.deepEqual(answer, saved);
+  assert.equal(spokenAnswer(answer), saved.whyThisAdvice + ' ' + saved.answer);
+  assert.equal(spokenAnswer(response(1)), response(1).answer);
 });
 
 test('keeps the newest ten, promotes repeats, and distinguishes different farm contexts', async () => {

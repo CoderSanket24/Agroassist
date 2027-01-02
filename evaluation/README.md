@@ -1,6 +1,6 @@
 # Advisory reliability
 
-For Hindi, Marathi, Marathi-English and Romanized Marathi, see [multilingual checks](multilingual.md).
+For Hindi, Marathi, Marathi-English and Romanized Marathi, see [multilingual checks](multilingual.md). The [Phase 5 report](phase-5.md) includes a new four-question context set, multilingual comparisons and server speech measurements. Both comparison paths stay independent of the general AI option in Ask.
 
 ## English pilot
 
@@ -82,5 +82,6 @@ Set-Location ..
 - Incorrect advisory rate divides incorrect answers by substantive answers in each mode. Coverage and correct answers on answerable cases expose the cost of declining. Expected outcome counts a correct answer or an appropriate abstention, with no identified or unresolved fabrication.
 - Hallucination frequency counts responses containing at least one confirmed fabrication divided by reviewed responses with a decided hallucination label, including abstentions. The unsupported-claim rate uses the same rule for its own label. Uncertain labels are shown separately.
 - Expected-page coverage counts answerable pairs where RAG cited the target publication and PDF page. Neither citation presence nor retrieval similarity measures factual correctness.
+- With `--context-set`, run one language variant at a time and use a fresh name for each run. For answerable pairs with a saved retrieval trace, `retrieval_first` and `retrieval_any` count the expected page in first place and anywhere in the selected passages, respectively. Older runs without traces have no denominator for those metrics.
 
 `report.md` contains the comparison and review notes. `metrics.json` contains counts, denominators, percentages and per-case status. Keep raw outputs out of the farmer app. A small single-reviewer pilot can reveal failure modes. Claims of broader safety improvements need held-out questions, repeated runs and independent agricultural review.

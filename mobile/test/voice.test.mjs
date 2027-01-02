@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendTranscript, createAnswerReader, englishLocale, microphoneAccess, recognitionAction, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
+import { appendTranscript, createAnswerReader, englishLocale, microphoneAccess, recognitionAction, speechHints, speechLocale, splitForSpeech } from '../src/advisory/voice.mjs';
 import { plainText } from '../src/advisory/plainText.mjs';
+
+test('speech hints use the selected language and avoid biasing numbers or rewriting a transcript', () => {
+  const hints = speechHints('hi', { crop: ' गेहूँ ', district: 'नागपुर', season: 'रबी', growthStage: '२० दिन' });
+  assert.deepEqual(hints.slice(0, 3), ['गेहूँ', 'रबी', 'नागपुर']);
+  assert.equal(hints.filter(term => term === 'गेहूँ').length, 1);
+  assert.ok(!hints.includes('२० दिन'));
+  assert.ok(speechHints('mr', {}).includes('पेरणी'));
+  assert.ok(speechHints('en', {}).includes('sowing'));
+  assert.equal(appendTranscript('', 'गेहूं १२ दिन'), 'गेहूं १२ दिन');
+});
 
 test('starting local recording reuses the permission already granted to Speak', async () => {
   const audio = {

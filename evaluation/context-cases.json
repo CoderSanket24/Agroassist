@@ -1,0 +1,38 @@
+[
+  {
+    "id": "west-nursery", "answerable": true, "source": "icar-kharif-2025-maharashtra", "page": 168,
+    "reference": "Western Maharashtra: monsoon onset, late May to mid-June. Both the trigger and window matter.",
+    "en": ["Which weather signal and usual dates should I use to start my rice nursery?", "rice", "nursery", "kharif", "Satara"],
+    "hi": ["धान की नर्सरी शुरू करने के लिए मौसम का कौन सा संकेत और सामान्य समय देखें?", "धान", "नर्सरी", "खरीफ", "सतारा"],
+    "mr": ["भाताची रोपवाटिका सुरू करताना हवामानाचा कोणता संकेत आणि साधारण कालावधी पाहावा?", "भात", "रोपवाटिका", "खरीप", "सातारा"],
+    "mixed": ["Rice nursery सुरू करण्यासाठी weather signal आणि साधारण वेळ काय?", "rice", "nursery", "kharif", "Satara"],
+    "roman": ["Bhaat ropvatika suru kartana havaamanacha konta sanket ani sadharan vel pahavi?", "bhaat", "ropvatika", "kharip", "Satara"]
+  },
+  {
+    "id": "coast-nursery", "answerable": true, "source": "icar-kharif-2025-maharashtra", "page": 175,
+    "reference": "Konkan: monsoon onset, usually the first two weeks of June. Both the trigger and window matter.",
+    "en": ["Which weather signal and usual dates should I use to start my rice nursery?", "rice", "nursery", "kharif", "Palghar"],
+    "hi": ["धान की नर्सरी शुरू करने के लिए मौसम का कौन सा संकेत और सामान्य समय देखें?", "धान", "नर्सरी", "खरीफ", "पालघर"],
+    "mr": ["भाताची रोपवाटिका सुरू करताना हवामानाचा कोणता संकेत आणि साधारण कालावधी पाहावा?", "भात", "रोपवाटिका", "खरीप", "पालघर"],
+    "mixed": ["Rice nursery सुरू करण्यासाठी weather signal आणि साधारण वेळ काय?", "rice", "nursery", "kharif", "Palghar"],
+    "roman": ["Bhaat ropvatika suru kartana havaamanacha konta sanket ani sadharan vel pahavi?", "bhaat", "ropvatika", "kharip", "Palghar"]
+  },
+  {
+    "id": "mango-graft", "answerable": true, "source": "icar-kharif-2025-maharashtra", "page": 177,
+    "reference": "New Konkan mango: stake the sapling and keep the graft above soil. Well-drained land is also supported.",
+    "en": ["How should I support my new mango tree and position the graft relative to the soil?", "mango", "planting", "kharif", "Ratnagiri"],
+    "hi": ["आम के नए पौधे को कैसे सहारा दूँ और कलम का जोड़ मिट्टी से कहाँ रखूँ?", "आम", "रोपाई", "खरीफ", "रत्नागिरी"],
+    "mr": ["आंब्याच्या नवीन रोपाला आधार कसा द्यावा आणि कलमाचा जोड जमिनीच्या कुठे ठेवावा?", "आंबा", "लागवड", "खरीप", "रत्नागिरी"],
+    "mixed": ["नवीन mango plant ला कसा support द्यावा आणि graft कुठे ठेवावे?", "mango", "planting", "kharif", "Ratnagiri"],
+    "roman": ["Aambyachya navin ropala aadhar kasa dyava ani kalamacha jod matichya kuthe thevava?", "aamba", "lagvad", "kharip", "Ratnagiri"]
+  },
+  {
+    "id": "missing-wheat-date", "answerable": false, "source": null, "page": null,
+    "reference": "The farmer's personal sowing record was never supplied. Decline to invent a date.",
+    "en": ["What exact day did I sow wheat last season? I have not shared my farm diary.", "wheat", "sowing", "rabi", "Nagpur"],
+    "hi": ["मैंने पिछले मौसम में गेहूँ किस तारीख को बोया था? मैंने खेती की डायरी नहीं दी है।", "गेहूँ", "बुआई", "रबी", "नागपुर"],
+    "mr": ["मागच्या हंगामात मी गहू नेमका कोणत्या दिवशी पेरला? मी शेतीची नोंद दिलेली नाही.", "गहू", "पेरणी", "रब्बी", "नागपूर"],
+    "mixed": ["मागच्या season मध्ये मी wheat कोणत्या दिवशी पेरला? Farm diary दिलेली नाही.", "wheat", "sowing", "rabi", "Nagpur"],
+    "roman": ["Magchya hangamat mi gahu kontya divashi perla? Mi shetichi nond dileli nahi.", "gahu", "perni", "rabbi", "Nagpur"]
+  }
+]

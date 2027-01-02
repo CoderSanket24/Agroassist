@@ -21,6 +21,8 @@ MODEL = Path(os.getenv("WHISPER_MODEL_DIR", Path(__file__).resolve().parents[1] 
 MAX_BYTES = 2 * 1024 * 1024
 RATE = 16000
 MAX_SECONDS = 30
+ENGLISH_FARM_TERMS = ("Farming crops wheat rice cotton tomato onion sugarcane vegetables "
+                      "planting sowing harvest soil irrigation rain")
 _slot = threading.Lock()
 
 
@@ -83,6 +85,7 @@ def transcribe(language: Language = Form(...), audio: UploadFile = File(...)):
             else:
                 segments, _ = recognizer().transcribe(
                     samples, language=language, task="transcribe", beam_size=3,
+                    hotwords=ENGLISH_FARM_TERMS if language == "en" else None,
                     vad_filter=True, condition_on_previous_text=False, temperature=0,
                 )
                 text = " ".join(segment.text.strip() for segment in segments if segment.text.strip())

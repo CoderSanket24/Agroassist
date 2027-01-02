@@ -52,7 +52,17 @@ Read or update the authenticated farmer's name, district, preferred language, an
 
 Requires a bearer token. The optional `language` field selects the response (`en`, `hi` or `mr`, default `en`). Questions can mix languages. Known localized farm fields are normalized only for retrieval. The server embeds the question with the supplied crop and growth stage using the ingestion model. Atlas filters by crop where provided. Soil test and Soil Health Card queries use the soil-testing topic across crops. The service excludes ineligible PDF pages, checks seasonal and district restrictions against supplied context, and selects up to `RAG_TOP_K` passages. It reserves drought contingency summaries for related questions.
 
-If no passage meets the configured relevance threshold, the server skips generation. The server withholds answers with missing or unknown citations. Hindi and Marathi also require Devanagari letters in both fields and pass through a conservative check for unsupported numbers and time units. Both cases return an explanation, no citations, a zero score and `needsMoreContext: true`. A supported partial answer can also request more context. The confidence score averages the similarity of distinct cited passages. It does not estimate answer accuracy.
+For questions about cultivation timing, the server can infer one clearly named crop when the crop field is empty. For nursery timing it prefers passages tagged for both nursery and sowing. It excludes unrelated plant pathology passages for cultivation timing.
+
+Check `generalAi` before displaying an answer. Older saved responses without this field default to false.
+
+| Result | Response and display |
+| --- | --- |
+| Cited answer | `generalAi: false`. Show the explanation and citations. Confidence averages the similarity of distinct cited passages. A partial answer can set `needsMoreContext: true`. |
+| General AI | `generalAi: true`, `sourceOnly: false`, `needsMoreContext: true`, `citations: []`. Spring omits the null `confidence`. Display and speak the localized warning in `whyThisAdvice` **before** the answer. |
+| Withheld answer | `generalAi: false`, `needsMoreContext: true`, no citations and a zero score. Show the explanation and request for details. |
+
+Only Ask can request a general answer. It needs either no eligible passage or an explicit request for more context from the grounded model with no references. The model receives a fresh prompt with the question and farm context. Input and output checks screen for higher-risk topics such as treatments and dosages. A refusal, failed general request or rejected general answer leaves the evidence limitation in place. Invalid source IDs, rejected cited quantities and retrieval failures do not initiate general generation. Hindi and Marathi use Devanagari checks, which cannot distinguish the two languages by themselves.
 
 If a provider request fails, Hindi and Marathi can show a related translated public summary with `sourceOnly: true`, `needsMoreContext: true` and the original citation. This requires a matching translation and a first passage score of at least 0.75. It is presented as reading material. A rejected generated answer with invalid citations or unsupported quantities cannot trigger this fallback.
 
@@ -98,6 +108,7 @@ Response (`200 OK`):
     }
   ],
   "sourceOnly": false,
+  "generalAi": false,
   "needsMoreContext": false
 }
 ```
@@ -202,6 +213,7 @@ Example detected response (`200 OK`):
       }
     ],
     "sourceOnly": false,
+    "generalAi": false,
     "needsMoreContext": false
   }
 }

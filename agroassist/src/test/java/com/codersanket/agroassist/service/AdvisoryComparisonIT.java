@@ -68,7 +68,8 @@ class AdvisoryComparisonIT {
         var client = new AdvisoryAnswerClient(JSON, transport, null);
         try (var model = CachedModel.open()) {
             var search = new PublicSummarySearch(model, settings.path("topK").asInt());
-            var advisory = new AdvisoryService(search, client, settings.path("minimumScore").asDouble());
+            double minimum = settings.path("minimumScore").asDouble();
+            var advisory = new AdvisoryService(search, client, minimum);
             int index = 0;
             for (var item : cases) {
                 String id = item.path("id").asString();
@@ -91,7 +92,11 @@ class AdvisoryComparisonIT {
                             output.put("needsMoreContext", result.needsMoreContext());
                             output.put("citations", List.of());
                         } else {
-                            var result = advisory.answer(input, false);
+                            // Capture the winning search once, independently of the model's citation decision.
+                            var hits = advisory.retrieve(input);
+                            output.put("retrieved", hits.stream()
+                                    .map(c -> new Reference(c.citation().sourceId(), c.citation().page())).toList());
+                            var result = advisory.evaluate(input, hits);
                             output.put("answer", result.answer());
                             output.put("why", result.whyThisAdvice());
                             output.put("needsMoreContext", result.needsMoreContext());

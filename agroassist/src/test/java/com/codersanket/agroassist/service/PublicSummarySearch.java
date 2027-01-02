@@ -56,7 +56,7 @@ final class PublicSummarySearch implements AdvisorySearch {
                     : !query.crop().isEmpty() && !crops.contains(query.crop())) continue;
             if (!query.drought() && topics.contains("drought")) continue;
             if (!AtlasVectorSearchService.matchesContext(p.tags(), request.context())) continue;
-            results.add(new RetrievedChunk(p.id(), p.citation().excerpt(), p.citation(), score(vector, p.vector())));
+            results.add(new RetrievedChunk(p.id(), p.citation().excerpt(), p.citation(), score(vector, p.vector()), topics));
         }
         return results.stream().sorted(Comparator.comparingDouble(RetrievedChunk::score).reversed()).limit(topK).toList();
     }

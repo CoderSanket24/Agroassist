@@ -11,6 +11,18 @@ from scoring import MODES, markdown, rate, summarize, worksheet
 
 
 class EvaluationTest(unittest.TestCase):
+    def test_context_set_changes_only_district_in_first_pair_and_keeps_references(self):
+        for variant in ("en", "hi", "mr", "mixed", "roman"):
+            cases = variant_cases(variant, context_set=True)
+            validate_cases(cases)
+            western, coastal, mango, missing = cases
+            self.assertEqual(western["question"], coastal["question"])
+            self.assertEqual([k for k in western["context"]
+                              if western["context"][k] != coastal["context"][k]], ["district"])
+            self.assertEqual([c["page"] for c in cases], [168, 175, 177, None])
+            self.assertFalse(missing["answerable"])
+            self.assertEqual(mango["language"], variant if variant in ("hi", "en") else "mr")
+
     def test_variants_share_reference_pages_and_use_selected_language(self):
         for variant in ("hi", "mr", "mixed", "roman"):
             rows = variant_cases(variant)
@@ -40,6 +52,19 @@ class EvaluationTest(unittest.TestCase):
 
     def score(self):
         return summarize(self.cases, self.results, self.rows)
+
+    def test_search_rank_is_independent_of_citation_and_legacy_runs_have_no_trace(self):
+        self.assertEqual(self.score()["retrieval_any"], rate(0, 0))
+        result = self.results[self.cases[0]["id"] + ".rag"]
+        result["retrieved"] = [{"sourceId": "other", "page": 1}, *result["citations"]]
+        result["citations"] = []
+        self.rows = worksheet(self.cases, self.results, self.rows)
+        self.rows[self.cases[0]["id"] + ".rag"].update(
+            verdict="abstained", unsupported="no", hallucination="no", notes="withheld")
+        report = self.score()
+        self.assertEqual(report["retrieval_first"], rate(0, 1))
+        self.assertEqual(report["retrieval_any"], rate(1, 1))
+        self.assertEqual(report["rag_expected_page"], rate(0, 1))
 
     def test_reference_pages_exist_and_ids_are_unique(self):
         cases = load(HERE / "cases.json")

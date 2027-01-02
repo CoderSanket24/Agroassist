@@ -1,5 +1,18 @@
 export const DEFAULT_ENGLISH = 'en-US';
 
+const FARM_TERMS = {
+  en: ['wheat', 'rice', 'cotton', 'sugarcane', 'soybean', 'sowing', 'irrigation', 'kharif', 'rabi'],
+  hi: ['गेहूँ', 'धान', 'कपास', 'गन्ना', 'सोयाबीन', 'बुवाई', 'सिंचाई', 'खरीफ', 'रबी'],
+  mr: ['गहू', 'भात', 'कापूस', 'ऊस', 'सोयाबीन', 'पेरणी', 'सिंचन', 'खरीप', 'रब्बी'],
+};
+
+// Hints are local to the device. Never replace a recognized word or number in the farmer's draft.
+export function speechHints(language, context) {
+  const farm = [context.crop, context.growthStage, context.season, context.district]
+    .map(value => value?.trim()).filter(value => value && value.length <= 40 && !/\p{N}/u.test(value));
+  return [...new Set([...farm, ...(FARM_TERMS[language] ?? FARM_TERMS.en)])];
+}
+
 // An empty list can also mean the recognizer does not expose its installed models.
 // In that case let the on-device recognizer try the selected language and report its own error.
 export function englishLocale(installed = []) {

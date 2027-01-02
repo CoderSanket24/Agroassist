@@ -58,6 +58,7 @@ class SpeechTest(unittest.TestCase):
             self.assertEqual(kwargs["language"], lang)
             self.assertEqual(kwargs["task"], "transcribe")
             self.assertTrue(kwargs["vad_filter"])
+            self.assertEqual(kwargs["hotwords"], speech.ENGLISH_FARM_TERMS if lang == "en" else None)
             # AAC includes up to two extra 1024-sample frames at 44.1 kHz.
             self.assertAlmostEqual(len(args[0]), 16000, delta=750 if lang == "mr" else 0)
 

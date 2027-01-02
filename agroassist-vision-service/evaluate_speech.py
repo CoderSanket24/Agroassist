@@ -2,6 +2,7 @@
 import argparse
 import tarfile
 from pathlib import PurePosixPath
+from time import perf_counter
 from urllib.request import Request, urlopen
 import unicodedata
 
@@ -10,9 +11,12 @@ from fastapi.testclient import TestClient
 from routers.speech import router
 
 QUESTIONS = {
-    "en": ["When should I plant rice?", "Why are my tomato leaves turning yellow?"],
-    "hi": ["धान की बुवाई कब करनी चाहिए?", "टमाटर के पत्ते पीले क्यों हो रहे हैं?"],
-    "mr": ["भाताची पेरणी कधी करावी?", "टोमॅटोची पाने पिवळी का पडतात?"],
+    "en": ["When should I plant rice?", "Why are my tomato leaves turning yellow?",
+           "When can I start growing wheat?", "What type of soil is suitable for sugarcane?"],
+    "hi": ["धान की बुवाई कब करनी चाहिए?", "टमाटर के पत्ते पीले क्यों हो रहे हैं?",
+           "गेहूँ की खेती कब शुरू कर सकते हैं?", "गन्ने के लिए कैसी मिट्टी चाहिए?"],
+    "mr": ["भाताची पेरणी कधी करावी?", "टोमॅटोची पाने पिवळी का पडतात?",
+           "गव्हाची पेरणी कधी करायची?", "उसासाठी कोणती जमीन योग्य आहे?"],
 }
 
 
@@ -69,10 +73,13 @@ def main():
     with TestClient(app) as client:
         for lang, questions in QUESTIONS.items():
             total = mistakes = 0
+            timings = []
             clips = natural_clips(lang) if args.fleurs else synthetic_clips(client, lang, questions)
             for name, text, audio in clips:
+                start = perf_counter()
                 response = client.post("/speech/transcribe", data={"language": lang},
                                        files={"audio": ("test.wav", audio, "audio/wav")})
+                timings.append(perf_counter() - start)
                 if response.status_code != 422:
                     response.raise_for_status()
                 transcript = response.json().get("text", "")
@@ -80,6 +87,8 @@ def main():
                 total += len(words(text))
                 mistakes += errors(words(text), words(transcript))
             print(f"{lang} word error rate: {mistakes}/{total} ({mistakes / total:.1%})")
+            print(f"{lang} transcription seconds (first request includes any model loading):",
+                  ", ".join(f"{value:.2f}" for value in timings))
 
 
 if __name__ == "__main__":

@@ -108,12 +108,21 @@ def summarize(cases, results, reviews):
     targets = [c for c in pairs if c["answerable"]]
     hits = sum(any(ref["sourceId"] == c["source"] and ref["page"] == c["page"]
                    for ref in results[c["id"] + ".rag"]["citations"]) for c in targets)
+    # Older runs have no ranking trace. Never count a missing trace as a search miss.
+    ranks = []
+    for case in targets:
+        retrieved = results[case["id"] + ".rag"].get("retrieved")
+        if retrieved is not None:
+            ranks.append(next((n for n, ref in enumerate(retrieved, 1)
+                               if ref["sourceId"] == case["source"] and ref["page"] == case["page"]), None))
     wins = Counter()
     for c in pairs:
         llm, rag = (outcomes[m][c["id"]] for m in MODES)
         wins["both" if llm and rag else "llm_only" if llm else "rag_only" if rag else "neither"] += 1
     return {"planned": len(cases), "paired": len(pairs), "statuses": statuses, "counts": counts,
             "metrics": metrics, "rag_expected_page": rate(hits, len(targets)),
+            "retrieval_first": rate(ranks.count(1), len(ranks)),
+            "retrieval_any": rate(sum(n is not None for n in ranks), len(ranks)),
             "outcomes": {k: wins[k] for k in ("both", "llm_only", "rag_only", "neither")}}
 
 
@@ -152,6 +161,9 @@ def markdown(report, settings, cases, reviews):
     lines += ["", "| Both met the target | Baseline only | RAG only | Neither |",
               "| ---: | ---: | ---: | ---: |",
               f"| {outcomes['both']} | {outcomes['llm_only']} | {outcomes['rag_only']} | {outcomes['neither']} |", "",
+              "Expected page ranked first on " + display(report["retrieval_first"]) +
+              " and appeared anywhere in the selected passages on " + display(report["retrieval_any"]) +
+              " of answerable pairs with retrieval traces.", "",
               "RAG cited the expected page on " + display(report["rag_expected_page"]) +
               " of the answerable pairs. Page matches alone cannot establish accuracy.", "",
               f"| Question | {provider} alone | {provider} with RAG |", "| --- | --- | --- |"]

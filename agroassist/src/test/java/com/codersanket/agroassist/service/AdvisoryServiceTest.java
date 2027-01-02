@@ -57,7 +57,7 @@ class AdvisoryServiceTest {
         assertTrue(result.needsMoreContext());
         assertTrue(result.sourceOnly());
         org.junit.jupiter.api.Assertions.assertThrows(org.springframework.web.server.ResponseStatusException.class,
-                () -> service.answer(question, false));
+                () -> service.evaluate(question, service.retrieve(question)));
         assertTrue(result.answer().startsWith("फक्त संबंधित स्रोताचा अनुवाद"));
         assertTrue(result.answer().contains("जूनच्या पहिल्या दोन आठवड्यांत"));
         assertEquals(List.of(citation), result.citations());

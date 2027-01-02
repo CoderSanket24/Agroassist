@@ -14,6 +14,7 @@ import com.codersanket.agroassist.dto.AuthResponse;
 import com.codersanket.agroassist.dto.DetectionRecord;
 import com.codersanket.agroassist.dto.FarmerRegisterRequest;
 import com.codersanket.agroassist.dto.WeatherForecastResponse;
+import com.codersanket.agroassist.service.AdvisoryAnswerClient;
 import com.codersanket.agroassist.service.AtlasVectorSearchService;
 import com.codersanket.agroassist.service.DiseaseDetectionService;
 import com.codersanket.agroassist.service.SpeechService;
@@ -39,9 +40,29 @@ class FarmerWorkflowTest {
     @Autowired MockMvc http;
     @Autowired ObjectMapper json;
     @MockitoBean AtlasVectorSearchService search;
+    @MockitoBean AdvisoryAnswerClient answers;
     @MockitoBean WeatherService weather;
     @MockitoBean DiseaseDetectionService disease;
     @MockitoBean SpeechService speech;
+
+    @Test
+    void askLabelsAGeneralHindiAnswerWithoutAnEvidenceScore() throws Exception {
+        String token = register("9100000008");
+        when(search.search(any())).thenReturn(List.of());
+        when(answers.generalAnswer(eq("गेहूँ की खेती कब शुरू कर सकते हैं?"), eq("hi"), any()))
+                .thenReturn("समय स्थानीय मौसम पर निर्भर करता है।");
+        http.perform(post("/api/v1/advisories").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"question":"गेहूँ की खेती कब शुरू कर सकते हैं?","language":"hi"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.generalAi").value(true))
+                .andExpect(jsonPath("$.sourceOnly").value(false))
+                .andExpect(jsonPath("$.confidence").doesNotExist())
+                .andExpect(jsonPath("$.language").value("hi"))
+                .andExpect(jsonPath("$.citations").isEmpty())
+                .andExpect(jsonPath("$.whyThisAdvice").value(org.hamcrest.Matchers.containsString("गलत")));
+    }
 
     @Test
     void speechRequiresAuthenticationAndValidLanguageAndDoesNotCreateAnAdvisory() throws Exception {
