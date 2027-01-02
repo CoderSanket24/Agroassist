@@ -105,6 +105,93 @@ class GeneralAdviceTest {
     }
 
     @Test
+    void overSpecificGeneralAnswersGetOneFreshAttemptInTheRequestedLanguage() {
+        for (var question : List.of(WHEAT, new AdvisoryRequest("गव्हाची पेरणी कधी करावी?", "mr", null),
+                new AdvisoryRequest("When can I start farming wheat?", "en", null))) {
+            String detail = switch (question.language()) {
+                case "hi" -> "तापमान १० डिग्री हो।";
+                case "mr" -> "तापमान १० अंश असावे.";
+                default -> "The temperature should be around 10‑15 °C.";
+            };
+            String simple = switch (question.language()) {
+                case "hi" -> "समय स्थानीय मौसम पर निर्भर करता है।";
+                case "mr" -> "वेळ स्थानिक हवामानावर अवलंबून असते.";
+                default -> "Timing depends on local conditions.";
+            };
+            var attempts = new ArrayList<String>();
+            var result = service(0, (instructions, prompt) -> {
+                attempts.add(instructions);
+                assertTrue(prompt.contains(question.question()));
+                if (question == WHEAT) assertTrue(prompt.contains("नागपुर"));
+                assertFalse((prompt + instructions).contains(detail));
+                return GENERAL.replace("समय स्थानीय मौसम पर निर्भर करता है।", attempts.size() == 1 ? detail : simple);
+            }).answerForAsk(question);
+            assertTrue(result.generalAi(), question.language());
+            assertEquals(simple, result.answer());
+            assertEquals(2, attempts.size());
+            assertNotEquals(attempts.getFirst(), attempts.getLast());
+            assertEquals(GeneralAdvice.warning(question.language()), result.whyThisAdvice());
+            assertNull(result.confidence());
+            assertTrue(result.citations().isEmpty());
+        }
+    }
+
+    @Test
+    void ordinaryHindiVerbsAreNotMarathiFertilizerRequests() {
+        var question = new AdvisoryRequest("मौसम देखते हुए गेहूँ की खेती कब शुरू करें?", "hi", null);
+        var result = service(0, (i, p) -> GENERAL.replace("समय स्थानीय मौसम पर निर्भर करता है।",
+                "खेत की तैयारी को देखते हुए उचित समय चुनें।")).answerForAsk(question);
+        assertTrue(result.generalAi());
+        assertTrue(result.answer().contains("देखते"));
+        for (String restricted : List.of("गव्हाला खत कधी द्यावे?", "गहू खते", "गव्हासाठी खताचा वापर",
+                "गहू शेणखत कधी द्यावे?", "गव्हासाठी जैवखत")) {
+            var response = service(0, (i, p) -> fail("Fertilizer advice needs sources"))
+                    .answerForAsk(new AdvisoryRequest(restricted, "mr", null));
+            assertFalse(response.generalAi());
+        }
+    }
+
+    @Test
+    void secondFailureStopsAndExplainsWhyTheAnswerWasWithheld() {
+        var calls = new AtomicInteger();
+        var response = service(0, (i, p) -> {
+            assertTrue(calls.incrementAndGet() <= 2);
+            return GENERAL.replace("समय", "२० दिन");
+        }).answerForAsk(WHEAT);
+        assertEquals(2, calls.get());
+        assertFalse(response.generalAi());
+        assertFalse(response.answer().contains("२०"));
+        assertTrue(response.answer().contains("एआई"));
+        assertTrue(response.citations().isEmpty());
+    }
+
+    @Test
+    void refusalsCitationsAndUnsafeOutputCannotTriggerAnotherAttempt() {
+        for (String first : List.of(GAP, GENERAL.replace("[]", "[\"ref_1\"]"),
+                GENERAL.replace("समय", "स्रोत १"), GENERAL.replace("समय", "२० मिली दवा"))) {
+            var calls = new AtomicInteger();
+            var response = service(0, (i, p) -> calls.incrementAndGet() == 1 ? first : GENERAL)
+                    .answerForAsk(WHEAT);
+            assertFalse(response.generalAi());
+            assertEquals(1, calls.get());
+        }
+    }
+
+    @Test
+    void providerFailureDoesNotAskForMoreSpecificWording() {
+        var question = new AdvisoryRequest("When can I start farming wheat?", "en", null);
+        var calls = new AtomicInteger();
+        var response = service(0, (i, p) -> {
+            calls.incrementAndGet();
+            throw new org.springframework.web.client.ResourceAccessException("offline");
+        }).answerForAsk(question);
+        assertFalse(response.generalAi());
+        assertEquals(1, calls.get());
+        assertTrue(response.answer().contains("try again later"));
+        assertFalse(response.answer().contains("more specific"));
+    }
+
+    @Test
     void detectsWheatWithoutManualFarmContextInRegionalAndMixedQuestions() {
         for (String question : List.of("गव्हाची पेरणी कधी?", "गेहूँ कब बोएँ?", "wheat कधी?", "gahu kadhi?",
                 "When can I start growing wheat?")) {

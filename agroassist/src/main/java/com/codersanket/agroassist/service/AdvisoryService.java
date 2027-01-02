@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -21,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AdvisoryService {
+    private static final Logger log = LoggerFactory.getLogger(AdvisoryService.class);
 
     private static final String CONFIDENCE_BASIS =
             "Average similarity of the cited passages. This measures retrieval relevance, not the chance the advice is correct.";
@@ -116,8 +119,12 @@ public class AdvisoryService {
                     return new AdvisoryResponse(UUID.randomUUID(), answer, language, null,
                             GeneralAdvice.warning(language), List.of(), true, false, true);
                 }
+                return noEvidenceResponse(language, GeneralAdvice.withheld(language));
             } catch (ResponseStatusException unavailable) {
-                // The extra model call is optional. Keep the original evidence limitation.
+                var status = unavailable.getCause() instanceof RestClientResponseException http
+                        ? http.getStatusCode() : unavailable.getStatusCode();
+                log.warn("General answer unavailable (language={}, status={})", language, status.value());
+                return noEvidenceResponse(language, GeneralAdvice.unavailable(language));
             }
         }
         return noEvidenceResponse(language);
@@ -169,6 +176,10 @@ public class AdvisoryService {
             case "mr" -> "उपलब्ध कृषी स्रोतांमध्ये या प्रश्नाचे सुरक्षित उत्तर देण्यासाठी पुरेशी संबंधित माहिती सापडली नाही. कृपया पीक आणि त्याची अवस्था सांगा.";
             default -> "I could not find enough evidence for this question. Try a more specific question or check the crop, stage, season and district.";
         };
+        return noEvidenceResponse(language, answer);
+    }
+
+    private AdvisoryResponse noEvidenceResponse(String language, String answer) {
         String why = switch (language) {
             case "hi" -> "उपलब्ध स्रोतों में इस सवाल और आपके खेत की स्थिति के लिए पर्याप्त जानकारी नहीं थी।";
             case "mr" -> "या प्रश्नासाठी आणि तुमच्या शेताच्या परिस्थितीसाठी उपलब्ध स्रोतांमध्ये पुरेशी माहिती नव्हती.";
